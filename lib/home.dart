@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:INovel/downloads.dart';
 import 'package:INovel/collections.dart';
+import 'package:INovel/url.dart';
+import 'package:get/get.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key});
@@ -22,11 +24,22 @@ class _HomeState extends State<Home> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        centerTitle: true,
-        title: Text(
+        title: const Text(
           'INovel',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
         ),
+        actions: [
+          IconButton(
+              icon: const Icon(Icons.lightbulb),
+              onPressed: () {
+                Get.isDarkMode
+                    ? Get.changeTheme(ThemeData.light())
+                    : Get.changeTheme(ThemeData.dark());
+              })
+        ],
+        centerTitle: true,
+        backgroundColor: const Color.fromARGB(255, 20, 129, 188),
+        
       ),
       body: _screens[_currentIndex],
       bottomNavigationBar: BottomNavigationBar(
@@ -47,14 +60,57 @@ class _HomeState extends State<Home> {
   }
 }
 
-// Home Screen remains unchanged
-class HomeScreen extends StatelessWidget {
+
+class SearchUtils {
+  static List<String> searchLinks(String query) {
+    // Implement your search logic here
+    return ['Novel 1', 'Novel 2', 'Novel 4', 'Novel 5'];
+  }
+}
+
+class HomeScreen extends StatefulWidget {
   const HomeScreen({Key? key}) : super(key: key);
+
+  @override
+  _HomeScreenState createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
+  void _performSearch() {
+    List<String> results = SearchUtils.searchLinks(_searchController.text);
+    SearchResultsModal.show(context, results);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Text('Home Screen', style: Theme.of(context).textTheme.headlineMedium),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: MediaQuery.of(context).size.width * 0.8,
+            child: TextField(
+              controller: _searchController,
+              decoration: const InputDecoration(
+                hintText: 'Search',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: _performSearch,
+            style: ButtonStyle(
+              backgroundColor: WidgetStateProperty.all<Color>(Colors.blue),
+              foregroundColor: WidgetStateProperty.all<Color>(Colors.white),
+            ),
+            child: const Text('Search'),
+          ),
+        ],
+      ),
     );
   }
 }
+

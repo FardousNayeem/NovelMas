@@ -19,9 +19,6 @@ class _CollectionsState extends State<Collections> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Collections'),
-      ),
       body: ListView.builder(
         itemCount: _collectionItems.length,
         itemBuilder: (context, index) {
