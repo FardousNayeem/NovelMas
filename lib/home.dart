@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:INovel/downloads.dart';
 import 'package:INovel/collections.dart';
 import 'package:INovel/url.dart';
+import 'package:INovel/search.dart';
 import 'package:get/get.dart';
 
 class Home extends StatefulWidget {
@@ -39,7 +40,6 @@ class _HomeState extends State<Home> {
         ],
         centerTitle: true,
         backgroundColor: const Color.fromARGB(255, 20, 129, 188),
-        
       ),
       body: _screens[_currentIndex],
       bottomNavigationBar: BottomNavigationBar(
@@ -60,14 +60,6 @@ class _HomeState extends State<Home> {
   }
 }
 
-
-class SearchUtils {
-  static List<String> searchLinks(String query) {
-    // Implement your search logic here
-    return ['Novel 1', 'Novel 2', 'Novel 4', 'Novel 5'];
-  }
-}
-
 class HomeScreen extends StatefulWidget {
   const HomeScreen({Key? key}) : super(key: key);
 
@@ -77,9 +69,28 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  List _searchResults = [];
 
-  void _performSearch() {
-    List<String> results = SearchUtils.searchLinks(_searchController.text);
+  void _performSearch() async {
+    if (_searchQuery.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a valid URL')),
+      );
+      return;
+    }
+
+    setState(() {
+      _searchResults = [];
+    });
+
+    // Fetch the chapters using SearchResultsModal class
+    final results = await SearchResultsModal().fetchAllChapters(_searchQuery);
+
+    setState(() {
+      _searchResults = results;
+    });
+
     SearchResultsModal.show(context, results);
   }
 
@@ -93,6 +104,9 @@ class _HomeScreenState extends State<HomeScreen> {
             width: MediaQuery.of(context).size.width * 0.8,
             child: TextField(
               controller: _searchController,
+              onChanged: (value) {
+                _searchQuery = value.trim();
+              },
               decoration: const InputDecoration(
                 hintText: 'Search',
                 border: OutlineInputBorder(),
@@ -103,8 +117,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ElevatedButton(
             onPressed: _performSearch,
             style: ButtonStyle(
-              backgroundColor: WidgetStateProperty.all<Color>(Colors.blue),
-              foregroundColor: WidgetStateProperty.all<Color>(Colors.white),
+              backgroundColor: MaterialStateProperty.all<Color>(Colors.blue),
+              foregroundColor: MaterialStateProperty.all<Color>(Colors.white),
             ),
             child: const Text('Search'),
           ),
@@ -113,4 +127,3 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
-
