@@ -1,22 +1,82 @@
 name: INovel
-description: "A new Flutter project."
+description: "Offline novel downloader, PDF builder and reader."
 publish_to: 'none'
 version: 0.1.0
 
 environment:
-  sdk: '>=3.4.4 <4.0.0'
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
 
 dependencies:
   flutter:
     sdk: flutter
+
+  # State / DI / routing
   get: ^4.7.2
-  http: any
-  html: any
+
+  # Networking
+  dio: ^5.11.1
+  cookie_jar: ^4.0.9
+  dio_cookie_manager: ^3.5.0
+
+  # Parsing
+  html: ^0.15.7
+
+  # Embedded WebView login (Android / iOS / macOS / Windows — NOT Linux)
+  flutter_inappwebview: ^6.1.5
+
+  # PDF generation + viewing
+  pdf: ^3.13.0
+  printing: ^5.15.0
+  # 2.5.0+ requires Flutter >=3.47; this project targets 3.44.
+  pdfrx: ">=2.4.8 <2.5.0"
+
+  # Persistence
+  drift: ^2.34.4
+  drift_flutter: ^0.3.1
+  sqlite3: ^3.5.2
+  flutter_secure_storage: ^11.0.0
+
+  # Background work (Android)
+  flutter_foreground_task: ^11.0.3
+
+  # Files
+  path_provider: ^2.1.6
+  path: ^1.9.0
+  share_plus: ^13.3.0
+  file_picker: ^12.2.0
+  url_launcher: ^6.3.1
+
+  intl: ^0.20.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.0
+  flutter_lints: ^6.0.0
+  drift_dev: ^2.34.4
+  build_runner: ^2.4.13
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/
+
+  # Also declared as a family so the UI can use the same faces the PDF builder
+  # embeds, instead of shipping a second typeface for chrome.
+  fonts:
+    - family: NotoSans
+      fonts:
+        - asset: assets/fonts/NotoSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSans-Italic.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/NotoSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/NotoSans-BoldItalic.ttf
+          weight: 700
+          style: italic

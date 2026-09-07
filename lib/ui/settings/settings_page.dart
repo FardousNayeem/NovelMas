@@ -1,0 +1,243 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../../app_services.dart';
+import '../../core/log.dart';
+import '../../data/repos/settings_repo.dart';
+
+class SettingsPage extends StatefulWidget {
+  const SettingsPage({super.key});
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  SettingsRepo get _settings => AppServices.instance.settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: ListView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        children: [
+          _header(theme, 'Downloading'),
+          ListTile(
+            title: const Text('Gap between chapters'),
+            subtitle: Text(
+              '${(_settings.delayMs / 1000).toStringAsFixed(1)} seconds of idle '
+              'time after each chapter finishes, before the next request. '
+              'Lower is faster and far more likely to get you rate-limited.',
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Slider(
+              value: _settings.delayMs.toDouble(),
+              min: SettingsRepo.minDelayMs.toDouble(),
+              max: 20000,
+              divisions: 38,
+              label: '${(_settings.delayMs / 1000).toStringAsFixed(1)}s',
+              onChanged: (v) async {
+                await _settings.setDelayMs(v.round());
+                setState(() {});
+              },
+            ),
+          ),
+          ListTile(
+            title: const Text('Retries per chapter'),
+            subtitle: Text(
+              'Give up on a chapter after ${_settings.maxAttempts} attempts '
+              'and carry on with the rest.',
+            ),
+            trailing: DropdownButton<int>(
+              value: _settings.maxAttempts,
+              items: [
+                for (final n in const [1, 2, 3, 5, 8])
+                  DropdownMenuItem(value: n, child: Text('$n')),
+              ],
+              onChanged: (v) async {
+                if (v == null) return;
+                await _settings.setMaxAttempts(v);
+                setState(() {});
+              },
+            ),
+          ),
+          const Divider(),
+          _header(theme, 'PDFs'),
+          ListTile(
+            title: const Text('Chapters per volume'),
+            subtitle: Text(
+              'New novels are split into PDFs of ${_settings.chaptersPerVolume} '
+              'chapters. Existing novels keep their own setting.',
+            ),
+            trailing: DropdownButton<int>(
+              value: _settings.chaptersPerVolume,
+              items: [
+                for (final n in const [10, 20, 25, 50, 100, 200])
+                  DropdownMenuItem(value: n, child: Text('$n')),
+              ],
+              onChanged: (v) async {
+                if (v == null) return;
+                await _settings.setChaptersPerVolume(v);
+                setState(() {});
+              },
+            ),
+          ),
+          ListTile(
+            title: const Text('Page size'),
+            trailing: DropdownButton<String>(
+              value: _settings.pageFormat,
+              items: const [
+                DropdownMenuItem(value: 'a5', child: Text('A5 — phone')),
+                DropdownMenuItem(value: 'a4', child: Text('A4 — print')),
+                DropdownMenuItem(value: 'letter', child: Text('Letter')),
+              ],
+              onChanged: (v) async {
+                if (v == null) return;
+                await _settings.setPageFormat(v);
+                setState(() {});
+              },
+            ),
+          ),
+          ListTile(
+            title: const Text('Body text size'),
+            subtitle: Text('${_settings.fontSize.toStringAsFixed(1)} pt'),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Slider(
+              value: _settings.fontSize,
+              min: 8,
+              max: 18,
+              divisions: 20,
+              label: _settings.fontSize.toStringAsFixed(1),
+              onChanged: (v) async {
+                await _settings.setFontSize(v);
+                setState(() {});
+              },
+            ),
+          ),
+          SwitchListTile(
+            value: _settings.autoBuildPdf,
+            title: const Text('Build PDFs as chapters arrive'),
+            subtitle: const Text(
+              'A volume becomes readable the moment its last chapter lands, '
+              'instead of waiting for the whole novel.',
+            ),
+            onChanged: (v) async {
+              await _settings.setAutoBuildPdf(v);
+              setState(() {});
+            },
+          ),
+          const Divider(),
+          _header(theme, 'Appearance'),
+          ListTile(
+            title: const Text('Theme'),
+            trailing: DropdownButton<String>(
+              value: _settings.themeMode,
+              items: const [
+                DropdownMenuItem(value: 'system', child: Text('System')),
+                DropdownMenuItem(value: 'light', child: Text('Light')),
+                DropdownMenuItem(value: 'dark', child: Text('Dark')),
+              ],
+              onChanged: (v) async {
+                if (v == null) return;
+                await _settings.setThemeMode(v);
+                Get.changeThemeMode(switch (v) {
+                  'light' => ThemeMode.light,
+                  'dark' => ThemeMode.dark,
+                  _ => ThemeMode.system,
+                });
+                setState(() {});
+              },
+            ),
+          ),
+          const Divider(),
+          _header(theme, 'Diagnostics'),
+          ListTile(
+            leading: const Icon(Icons.receipt_long),
+            title: const Text('Activity log'),
+            subtitle: const Text('Why a download stalled, in plain text'),
+            onTap: () => Get.to<void>(() => const _LogPage()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(ThemeData theme, String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        child: Text(
+          text.toUpperCase(),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.primary,
+            letterSpacing: 1,
+          ),
+        ),
+      );
+}
+
+class _LogPage extends StatelessWidget {
+  const _LogPage();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Activity log'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Clear',
+            onPressed: Log.clear,
+          ),
+        ],
+      ),
+      body: ValueListenableBuilder<int>(
+        valueListenable: Log.revision,
+        builder: (context, _, _) {
+          final entries = Log.entries.reversed.toList(growable: false);
+          if (entries.isEmpty) {
+            return const Center(child: Text('Nothing logged yet'));
+          }
+          return ListView.separated(
+            itemCount: entries.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, i) {
+              final entry = entries[i];
+              return ListTile(
+                dense: true,
+                leading: Icon(
+                  switch (entry.level) {
+                    LogLevel.error => Icons.error_outline,
+                    LogLevel.warn => Icons.warning_amber,
+                    LogLevel.info => Icons.info_outline,
+                    LogLevel.debug => Icons.bug_report_outlined,
+                  },
+                  size: 18,
+                  color: switch (entry.level) {
+                    LogLevel.error => Theme.of(context).colorScheme.error,
+                    LogLevel.warn => Colors.orange,
+                    _ => null,
+                  },
+                ),
+                title: Text(entry.message,
+                    style: Theme.of(context).textTheme.bodySmall),
+                subtitle: Text(
+                  '${entry.tag} · ${entry.time.toIso8601String().substring(11, 19)}'
+                  '${entry.error == null ? '' : '\n${entry.error}'}',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+                isThreeLine: entry.error != null,
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}

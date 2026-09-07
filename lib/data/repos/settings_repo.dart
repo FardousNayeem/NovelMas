@@ -1,0 +1,81 @@
+import '../db/app_database.dart';
+
+/// App-wide preferences, kept in the database so they survive alongside the
+/// library rather than in a separate prefs file.
+class SettingsRepo {
+  SettingsRepo(this._db);
+
+  final AppDatabase _db;
+
+  static const _keyDelayMs = 'download.delayMs';
+  static const _keyChaptersPerVolume = 'pdf.chaptersPerVolume';
+  static const _keyFontSize = 'pdf.fontSize';
+  static const _keyPageFormat = 'pdf.pageFormat';
+  static const _keyAutoBuild = 'pdf.autoBuild';
+  static const _keyMaxAttempts = 'download.maxAttempts';
+  static const _keyThemeMode = 'ui.themeMode';
+
+  /// Three seconds of idle time between one chapter finishing and the next
+  /// request going out. Both sites sit behind Cloudflare and a tight loop is
+  /// what turns a working downloader into a blocked IP.
+  static const defaultDelayMs = 3000;
+  static const minDelayMs = 1000;
+
+  final Map<String, String> _cache = {};
+
+  Future<void> load() async {
+    for (final row in await _db.select(_db.settings).get()) {
+      _cache[row.key] = row.value;
+    }
+  }
+
+  Future<void> _put(String key, String value) async {
+    _cache[key] = value;
+    await _db
+        .into(_db.settings)
+        .insertOnConflictUpdate(SettingRow(key: key, value: value));
+  }
+
+  int _int(String key, int fallback) =>
+      int.tryParse(_cache[key] ?? '') ?? fallback;
+
+  bool _bool(String key, bool fallback) => switch (_cache[key]) {
+        'true' => true,
+        'false' => false,
+        _ => fallback,
+      };
+
+  /// Politeness gap between chapter fetches. Clamped so a user cannot set it
+  /// low enough to get themselves blocked in one session.
+  int get delayMs => _int(_keyDelayMs, defaultDelayMs);
+  Future<void> setDelayMs(int value) => _put(
+        _keyDelayMs,
+        (value < minDelayMs ? minDelayMs : value).toString(),
+      );
+
+  int get chaptersPerVolume => _int(_keyChaptersPerVolume, 50);
+  Future<void> setChaptersPerVolume(int value) =>
+      _put(_keyChaptersPerVolume, value.clamp(1, 500).toString());
+
+  double get fontSize => double.tryParse(_cache[_keyFontSize] ?? '') ?? 11.5;
+  Future<void> setFontSize(double value) =>
+      _put(_keyFontSize, value.clamp(8, 20).toString());
+
+  /// `a4`, `letter` or `a5`. A5 suits phone reading; A4 suits printing.
+  String get pageFormat => _cache[_keyPageFormat] ?? 'a5';
+  Future<void> setPageFormat(String value) => _put(_keyPageFormat, value);
+
+  bool get autoBuildPdf => _bool(_keyAutoBuild, true);
+  Future<void> setAutoBuildPdf(bool value) =>
+      _put(_keyAutoBuild, value.toString());
+
+  /// How many times to retry one chapter before marking it failed and moving
+  /// on. Failing the whole job over one bad page is worse than skipping it.
+  int get maxAttempts => _int(_keyMaxAttempts, 3);
+  Future<void> setMaxAttempts(int value) =>
+      _put(_keyMaxAttempts, value.clamp(1, 10).toString());
+
+  /// `system`, `light` or `dark`.
+  String get themeMode => _cache[_keyThemeMode] ?? 'system';
+  Future<void> setThemeMode(String value) => _put(_keyThemeMode, value);
+}

@@ -1,0 +1,311 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:get/get.dart';
+
+import '../../app_services.dart';
+import '../../core/log.dart';
+import '../../sources/novel_source.dart';
+import '../../sources/generic_source.dart';
+import '../../sources/source_registry.dart';
+import '../controllers/library_controller.dart';
+import '../library/download_range_sheet.dart';
+import '../theme/tokens.dart';
+import 'webview_session.dart';
+
+/// Browse the novel sites in-app, then grab what you are looking at.
+///
+/// This is the primary way in. Signing in, clearing a CAPTCHA and finding a
+/// novel are all things a browser already does well, and doing them here means
+/// the download queue inherits a real session instead of the app trying to
+/// reconstruct one from the outside.
+///
+/// The button only lights up when the page you are on is a novel page that a
+/// source recognises, so it never promises something it cannot do.
+class BrowserPage extends StatefulWidget {
+  const BrowserPage({super.key});
+
+  @override
+  State<BrowserPage> createState() => _BrowserPageState();
+}
+
+class _BrowserPageState extends State<BrowserPage> {
+  InAppWebViewController? _controller;
+  final _urlBar = TextEditingController();
+
+  double _progress = 0;
+  Uri? _current;
+  bool _working = false;
+
+  /// Set when the current page resolves to a downloadable novel.
+  ({NovelSource source, Uri url})? _match;
+
+  /// True when only the generic fallback claimed the page, so the button is
+  /// an attempt rather than a guarantee.
+  bool get _isGeneric => _match?.source.id == GenericSource.sourceId;
+
+  SourceRegistry get _sources => AppServices.instance.sources;
+
+  @override
+  void dispose() {
+    _urlBar.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final home = _sources.dedicated.first.homeUrl;
+
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: _UrlBar(
+          controller: _urlBar,
+          onSubmit: _go,
+        ),
+        bottom: _progress > 0 && _progress < 1
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(2),
+                child: LinearProgressIndicator(value: _progress),
+              )
+            : null,
+      ),
+      body: Column(
+        children: [
+          _SiteBar(
+            sources: _sources.dedicated,
+            onPick: (source) => _go(source.homeUrl.toString()),
+          ),
+          Expanded(
+            child: InAppWebView(
+              initialUrlRequest: URLRequest(url: WebUri(home.toString())),
+              initialSettings: InAppWebViewSettings(
+                javaScriptEnabled: true,
+                thirdPartyCookiesEnabled: true,
+                sharedCookiesEnabled: true,
+                supportZoom: true,
+              ),
+              onWebViewCreated: (c) => _controller = c,
+              onProgressChanged: (_, p) =>
+                  setState(() => _progress = p / 100),
+              onLoadStop: (controller, url) async {
+                await WebViewSession.adoptUserAgent(controller);
+                _onUrlChanged(url);
+              },
+              onUpdateVisitedHistory: (_, url, _) => _onUrlChanged(url),
+            ),
+          ),
+        ],
+      ),
+      floatingActionButton: _match == null
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _working ? null : _grab,
+              icon: _working
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(_isGeneric ? Icons.auto_fix_high : Icons.download),
+              // A recognised site is a promise; an unknown one is an attempt.
+              // Saying so up front beats a confident button that fails.
+              label: Text(
+                _working
+                    ? 'Reading…'
+                    : _isGeneric
+                        ? 'Try this page'
+                        : 'Get chapters',
+              ),
+              backgroundColor: _isGeneric
+                  ? theme.colorScheme.secondaryContainer
+                  : theme.colorScheme.primary,
+              foregroundColor: _isGeneric
+                  ? theme.colorScheme.onSecondaryContainer
+                  : theme.colorScheme.onPrimary,
+            ),
+    );
+  }
+
+  void _onUrlChanged(WebUri? url) {
+    if (url == null) return;
+    final text = url.toString();
+    _urlBar.text = text;
+
+    final parsed = Uri.tryParse(text);
+    // resolve() already normalises locale prefixes, chapter suffixes and
+    // tracking params down to a canonical novel URL, so the button lights up
+    // on a chapter page too.
+    final match = parsed == null ? null : _sources.resolve(text);
+
+    setState(() {
+      _current = parsed;
+      _match = match;
+    });
+  }
+
+  Future<void> _go(String input) async {
+    var text = input.trim();
+    if (text.isEmpty) return;
+    if (!text.startsWith('http')) text = 'https://$text';
+    await _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(text)));
+  }
+
+  /// Hands the page you are looking at to the downloader.
+  Future<void> _grab() async {
+    final match = _match;
+    if (match == null) return;
+
+    setState(() => _working = true);
+    try {
+      // Carry the browsing session across first, or the headless fetch runs
+      // signed-out and every chapter comes back locked.
+      final synced = await WebViewSession.sync(_current ?? match.url);
+      if (synced == 0) {
+        Log.warn('browser', 'No cookies to carry over; fetching signed-out');
+      }
+
+      // Hand over the DOM as rendered, scripts already run. On a single-page
+      // app a headless re-fetch of this same URL returns a shell with no
+      // chapters in it, so this is the difference between working and not.
+      await _captureRenderedPage();
+
+      final library = Get.find<LibraryController>();
+      final novelId = await library.addFromUrl(match.url.toString());
+
+      if (!mounted) return;
+      if (novelId == null) {
+        _say(library.statusMessage.value);
+        return;
+      }
+
+      final novel = await AppServices.instance.library.novelById(novelId);
+      final chapters = await AppServices.instance.library.chapters(novelId);
+      if (!mounted || novel == null) return;
+
+      if (chapters.isEmpty) {
+        _say('No chapters found on that page');
+        return;
+      }
+
+      final request = await showDownloadRangeSheet(
+        context,
+        novel: novel,
+        chapters: chapters,
+        defaultDelayMs: AppServices.instance.settings.delayMs,
+      );
+      if (request == null || !mounted) return;
+
+      await library.queueDownload(
+        novel,
+        start: request.start,
+        end: request.end,
+        delayMs: request.delayMs,
+      );
+      if (!mounted) return;
+      _say(
+        'Queued ${request.count} chapters from "${novel.title}". '
+        'Watch progress in Downloads.',
+      );
+    } catch (e) {
+      Log.error('browser', 'Grab failed', e);
+      if (mounted) _say('$e');
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  /// Copies the live DOM out of the WebView for the analyser to read.
+  Future<void> _captureRenderedPage() async {
+    final url = _current;
+    final controller = _controller;
+    if (url == null || controller == null) return;
+
+    try {
+      final html = await controller.getHtml();
+      if (html == null || html.trim().isEmpty) {
+        Log.warn('browser', 'WebView returned no HTML; falling back to fetch');
+        return;
+      }
+      GenericSource.cacheRenderedPage(url, html);
+    } catch (e) {
+      // Not fatal: the source falls back to fetching the URL itself, which
+      // still works on server-rendered sites.
+      Log.warn('browser', 'Could not read the rendered page', e);
+    }
+  }
+
+  void _say(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _UrlBar extends StatelessWidget {
+  const _UrlBar({required this.controller, required this.onSubmit});
+
+  final TextEditingController controller;
+  final ValueChanged<String> onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: Gap.lg),
+      child: TextField(
+        controller: controller,
+        onSubmitted: onSubmit,
+        keyboardType: TextInputType.url,
+        textInputAction: TextInputAction.go,
+        style: Theme.of(context).textTheme.bodySmall,
+        maxLines: 1,
+        decoration: const InputDecoration(
+          isDense: true,
+          hintText: 'Search or paste a link',
+          prefixIcon: Icon(Icons.lock_outline, size: 16),
+          prefixIconConstraints: BoxConstraints(minWidth: 34),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shortcuts to the supported sites, so the first tap is never a typed URL.
+class _SiteBar extends StatelessWidget {
+  const _SiteBar({required this.sources, required this.onPick});
+
+  final List<NovelSource> sources;
+  final ValueChanged<NovelSource> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: Gap.lg,
+        vertical: Gap.sm,
+      ),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: theme.colorScheme.outline)),
+      ),
+      child: Row(
+        children: [
+          for (final source in sources)
+            Padding(
+              padding: const EdgeInsets.only(right: Gap.sm),
+              child: ActionChip(
+                label: Text(source.displayName),
+                onPressed: () => onPick(source),
+              ),
+            ),
+          const Spacer(),
+          Text(
+            'Sign in here, then tap Get chapters',
+            style: theme.textTheme.labelSmall,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
