@@ -1,4 +1,4 @@
-import 'package:INovel/sources/content_cleaner.dart';
+import 'package:novelmas/sources/content_cleaner.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/parser.dart' as html_parser;
 

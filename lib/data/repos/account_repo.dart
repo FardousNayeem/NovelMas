@@ -135,5 +135,5 @@ class AccountRepo {
     );
   }
 
-  static String _key(String sourceId) => 'inovel.password.$sourceId';
+  static String _key(String sourceId) => 'novelmas.password.$sourceId';
 }

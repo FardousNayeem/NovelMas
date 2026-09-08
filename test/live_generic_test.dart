@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:INovel/core/app_paths.dart';
-import 'package:INovel/net/http_service.dart';
-import 'package:INovel/sources/generic_source.dart';
+import 'package:novelmas/core/app_paths.dart';
+import 'package:novelmas/net/http_service.dart';
+import 'package:novelmas/sources/generic_source.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -35,7 +35,7 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     HttpOverrides.global = null;
-    tmp = await Directory.systemTemp.createTemp('inovel_generic');
+    tmp = await Directory.systemTemp.createTemp('novelmas_generic');
     const channel = MethodChannel('plugins.flutter.io/path_provider');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (_) async => tmp.path);

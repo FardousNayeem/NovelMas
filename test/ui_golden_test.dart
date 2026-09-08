@@ -3,9 +3,9 @@ library;
 
 import 'dart:io';
 
-import 'package:INovel/data/db/app_database.dart';
-import 'package:INovel/ui/library/library_page.dart';
-import 'package:INovel/ui/theme/app_theme.dart';
+import 'package:novelmas/data/db/app_database.dart';
+import 'package:novelmas/ui/library/library_page.dart';
+import 'package:novelmas/ui/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

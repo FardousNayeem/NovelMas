@@ -1,4 +1,4 @@
-import 'package:INovel/sources/challenge_detector.dart';
+import 'package:novelmas/sources/challenge_detector.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// These cases come from real responses. Getting this wrong once already made

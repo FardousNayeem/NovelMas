@@ -1,6 +1,6 @@
-import 'package:INovel/net/http_service.dart';
-import 'package:INovel/sources/royalroad_source.dart';
-import 'package:INovel/sources/wtrlab_source.dart';
+import 'package:novelmas/net/http_service.dart';
+import 'package:novelmas/sources/royalroad_source.dart';
+import 'package:novelmas/sources/wtrlab_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// URL handling is pure and does not touch the network, so it can be tested

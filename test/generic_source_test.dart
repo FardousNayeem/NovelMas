@@ -1,6 +1,6 @@
-import 'package:INovel/net/http_service.dart';
-import 'package:INovel/sources/generic/page_analyser.dart';
-import 'package:INovel/sources/generic_source.dart';
+import 'package:novelmas/net/http_service.dart';
+import 'package:novelmas/sources/generic/page_analyser.dart';
+import 'package:novelmas/sources/generic_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/parser.dart' as html_parser;
 

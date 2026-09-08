@@ -1,4 +1,4 @@
-import 'package:INovel/net/rate_limiter.dart';
+import 'package:novelmas/net/rate_limiter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

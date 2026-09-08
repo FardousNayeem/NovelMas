@@ -1,5 +1,5 @@
-import 'package:INovel/pdf/chapter_layout.dart';
-import 'package:INovel/pdf/volume_pdf_builder.dart';
+import 'package:novelmas/pdf/chapter_layout.dart';
+import 'package:novelmas/pdf/volume_pdf_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;

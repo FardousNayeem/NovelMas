@@ -1,10 +1,10 @@
 import 'dart:convert';
 
-import 'package:INovel/core/failures.dart';
-import 'package:INovel/net/http_service.dart';
-import 'package:INovel/sources/novel_source.dart';
-import 'package:INovel/sources/royalroad_source.dart';
-import 'package:INovel/sources/wtrlab_source.dart';
+import 'package:novelmas/core/failures.dart';
+import 'package:novelmas/net/http_service.dart';
+import 'package:novelmas/sources/novel_source.dart';
+import 'package:novelmas/sources/royalroad_source.dart';
+import 'package:novelmas/sources/wtrlab_source.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 

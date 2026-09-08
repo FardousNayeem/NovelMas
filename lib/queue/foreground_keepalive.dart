@@ -29,10 +29,10 @@ class ForegroundKeepAlive {
     FlutterForegroundTask.initCommunicationPort();
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
-        channelId: 'inovel_downloads',
+        channelId: 'novelmas_downloads',
         channelName: 'Chapter downloads',
         channelDescription:
-            'Shows progress while INovel is downloading chapters.',
+            'Shows progress while NovelMas is downloading chapters.',
         channelImportance: NotificationChannelImportance.LOW,
         priority: NotificationPriority.LOW,
         onlyAlertOnce: true,

@@ -310,7 +310,7 @@ class _Empty extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Add a novel by pasting its page URL. INovel reads the chapter '
+                'Add a novel by pasting its page URL. NovelMas reads the chapter '
                 'list, then downloads chapters one at a time and builds them '
                 'into PDFs you can read offline.',
                 textAlign: TextAlign.center,

@@ -54,7 +54,7 @@ class AppDatabase extends _$AppDatabase {
     // `background: true` keeps chapter inserts off the UI isolate so writing a
     // long chapter never drops a frame in the reader.
     return driftDatabase(
-      name: 'inovel',
+      name: 'novelmas',
       native: const DriftNativeOptions(shareAcrossIsolates: true),
     );
   }

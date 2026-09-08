@@ -27,7 +27,7 @@ Future<void> main() async {
     return;
   }
 
-  runApp(const INovelApp());
+  runApp(const NovelMasApp());
 }
 
 /// Better than a white screen: says what broke and where the log is.
@@ -52,7 +52,7 @@ class _StartupFailure extends StatelessWidget {
                   const Icon(Icons.error_outline, size: 44),
                   const SizedBox(height: 16),
                   Text(
-                    'INovel could not start',
+                    'NovelMas could not start',
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 12),

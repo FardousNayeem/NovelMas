@@ -9,13 +9,13 @@ import 'ui/controllers/library_controller.dart';
 import 'ui/home/home_shell.dart';
 import 'ui/theme/app_theme.dart';
 
-class INovelApp extends StatelessWidget {
-  const INovelApp({super.key});
+class NovelMasApp extends StatelessWidget {
+  const NovelMasApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return GetMaterialApp(
-      title: 'INovel',
+      title: 'NovelMas',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

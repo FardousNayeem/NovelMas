@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// The design tokens for INovel.
+/// The design tokens for NovelMas.
 ///
 /// The brief is a reading tool, so the interface is built to recede: warm
 /// paper-and-ink neutrals, one muted accent, and a type scale that does the

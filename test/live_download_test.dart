@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:INovel/core/app_paths.dart';
-import 'package:INovel/data/db/app_database.dart';
-import 'package:INovel/data/repos/library_repo.dart';
-import 'package:INovel/net/http_service.dart';
-import 'package:INovel/pdf/volume_pdf_builder.dart';
-import 'package:INovel/sources/wtrlab_source.dart';
+import 'package:novelmas/core/app_paths.dart';
+import 'package:novelmas/data/db/app_database.dart';
+import 'package:novelmas/data/repos/library_repo.dart';
+import 'package:novelmas/net/http_service.dart';
+import 'package:novelmas/pdf/volume_pdf_builder.dart';
+import 'package:novelmas/sources/wtrlab_source.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,7 +42,7 @@ void main() {
     // reach it, so drop the override and use the real client.
     HttpOverrides.global = null;
 
-    tmp = await Directory.systemTemp.createTemp('inovel_live');
+    tmp = await Directory.systemTemp.createTemp('novelmas_live');
     _mockPathProvider(tmp.path);
     await AppPaths.init();
   });

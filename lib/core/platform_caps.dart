@@ -34,7 +34,7 @@ abstract final class PlatformCaps {
   static bool get isSupported => !kIsWeb;
 
   static String get unsupportedReason =>
-      'INovel cannot run on the web. Browsers block cross-origin requests to '
+      'NovelMas cannot run on the web. Browsers block cross-origin requests to '
       'the novel sites, so downloading is impossible without a proxy server. '
       'Use the Android, Linux, Windows or macOS build.';
 }

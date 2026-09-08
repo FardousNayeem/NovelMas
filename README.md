@@ -1,4 +1,4 @@
-# INovel
+# NovelMas
 
 Offline novel downloader, PDF builder and reader for **Royal Road** and
 **wtr-lab**.

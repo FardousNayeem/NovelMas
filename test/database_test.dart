@@ -1,7 +1,7 @@
-import 'package:INovel/data/db/app_database.dart';
-import 'package:INovel/data/repos/job_repo.dart';
-import 'package:INovel/data/repos/library_repo.dart';
-import 'package:INovel/sources/novel_source.dart';
+import 'package:novelmas/data/db/app_database.dart';
+import 'package:novelmas/data/repos/job_repo.dart';
+import 'package:novelmas/data/repos/library_repo.dart';
+import 'package:novelmas/sources/novel_source.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 

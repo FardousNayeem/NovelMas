@@ -47,5 +47,5 @@ class AppPaths {
   File coverFile(String folderName) =>
       File(p.join(novelDir(folderName).path, 'cover.img'));
 
-  String get databaseName => 'inovel';
+  String get databaseName => 'novelmas';
 }

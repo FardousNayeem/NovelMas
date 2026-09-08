@@ -1,7 +1,7 @@
-name: INovel
+name: novelmas
 description: "Offline novel downloader, PDF builder and reader."
 publish_to: 'none'
-version: 0.1.0
+version: 1.0.0
 
 environment:
   sdk: ^3.12.0
