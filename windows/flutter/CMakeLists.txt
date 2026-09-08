@@ -24,6 +24,15 @@ set(FLUTTER_ICU_DATA_FILE "${EPHEMERAL_DIR}/icudtl.dat" PARENT_SCOPE)
 set(PROJECT_BUILD_DIR "${PROJECT_DIR}/build/" PARENT_SCOPE)
 set(AOT_LIBRARY "${PROJECT_DIR}/build/windows/app.so" PARENT_SCOPE)
 
+# Compilation settings for flutter wrapper targets.
+macro(APPLY_STANDARD_SETTINGS TARGET)
+  target_compile_features(${TARGET} PUBLIC cxx_std_17)
+  target_compile_options(${TARGET} PRIVATE /W4 /WX /wd4100)
+  target_compile_options(${TARGET} PRIVATE /EHsc)
+  target_compile_definitions(${TARGET} PRIVATE "_HAS_EXCEPTIONS=0")
+  target_compile_definitions(${TARGET} PRIVATE "$<$<CONFIG:Debug>:_DEBUG>")
+endmacro()
+
 list(APPEND FLUTTER_LIBRARY_HEADERS
   "flutter_export.h"
   "flutter_windows.h"
@@ -54,6 +63,9 @@ list(APPEND CPP_WRAPPER_SOURCES_APP
   "flutter_view_controller.cc"
 )
 list(TRANSFORM CPP_WRAPPER_SOURCES_APP PREPEND "${WRAPPER_ROOT}/")
+set_source_files_properties(${CPP_WRAPPER_SOURCES_CORE} PROPERTIES GENERATED TRUE)
+set_source_files_properties(${CPP_WRAPPER_SOURCES_PLUGIN} PROPERTIES GENERATED TRUE)
+set_source_files_properties(${CPP_WRAPPER_SOURCES_APP} PROPERTIES GENERATED TRUE)
 
 # Wrapper sources needed for a plugin.
 add_library(flutter_wrapper_plugin STATIC
