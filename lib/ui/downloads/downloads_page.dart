@@ -5,6 +5,7 @@ import '../../app_services.dart';
 import '../../core/platform_caps.dart';
 import '../../data/db/app_database.dart';
 import '../../queue/download_manager.dart';
+import '../accounts/chrome_login_dialog.dart';
 import '../accounts/cookie_import_dialog.dart';
 import '../accounts/webview_login_page.dart';
 import '../controllers/downloads_controller.dart';
@@ -251,7 +252,7 @@ class _BlockedBanner extends StatelessWidget {
                   onPressed: () => _resolve(context),
                   icon: const Icon(Icons.open_in_browser, size: 18),
                   label: Text(
-                    PlatformCaps.hasEmbeddedWebView
+                    PlatformCaps.hasInAppWebView || chromeLoginAvailable
                         ? 'Open browser'
                         : 'Import session',
                   ),
@@ -269,7 +270,7 @@ class _BlockedBanner extends StatelessWidget {
     final source = services.sources.byId(blocked.sourceId);
     if (source == null) return;
 
-    final ok = PlatformCaps.hasEmbeddedWebView
+    final ok = PlatformCaps.hasInAppWebView
         ? await showWebViewLogin(
             context,
             source: source,
@@ -278,7 +279,12 @@ class _BlockedBanner extends StatelessWidget {
                 ? 'Sign in to ${source.displayName}'
                 : 'Clear the check',
           )
-        : await showCookieImport(context, source: source);
+        : await (showChromeLogin(
+              context,
+              source: source,
+              startUrl: blocked.url,
+            ) ??
+            showCookieImport(context, source: source));
 
     if (!ok || !context.mounted) return;
 

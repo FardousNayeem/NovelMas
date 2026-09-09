@@ -15,9 +15,26 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   SettingsRepo get _settings => AppServices.instance.settings;
 
+  /// Live slider positions, held locally while a drag is in progress.
+  ///
+  /// `onChanged` fires on every pixel of movement. Persisting there meant a
+  /// database write per frame of a drag; the value is only worth storing once
+  /// the user lets go, so the label follows these and `onChangeEnd` writes.
+  double? _delayDrag;
+  double? _fontSizeDrag;
+
+  /// Keeps a stored value inside the slider's own bounds. A `Slider` asserts
+  /// rather than clamping, so a setting written by an older build — or a wider
+  /// range than this screen offers — would take the page down on open.
+  static double _within(double value, double min, double max) =>
+      value.clamp(min, max);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final delay = _delayDrag ??
+        _within(_settings.delayMs.toDouble(), SettingsRepo.minDelayMs.toDouble(), 20000);
+    final fontSize = _fontSizeDrag ?? _within(_settings.fontSize, 8, 18);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -28,7 +45,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ListTile(
             title: const Text('Gap between chapters'),
             subtitle: Text(
-              '${(_settings.delayMs / 1000).toStringAsFixed(1)} seconds of idle '
+              '${(delay / 1000).toStringAsFixed(1)} seconds of idle '
               'time after each chapter finishes, before the next request. '
               'Lower is faster and far more likely to get you rate-limited.',
             ),
@@ -36,14 +53,15 @@ class _SettingsPageState extends State<SettingsPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Slider(
-              value: _settings.delayMs.toDouble(),
+              value: delay,
               min: SettingsRepo.minDelayMs.toDouble(),
               max: 20000,
               divisions: 38,
-              label: '${(_settings.delayMs / 1000).toStringAsFixed(1)}s',
-              onChanged: (v) async {
+              label: '${(delay / 1000).toStringAsFixed(1)}s',
+              onChanged: (v) => setState(() => _delayDrag = v),
+              onChangeEnd: (v) async {
                 await _settings.setDelayMs(v.round());
-                setState(() {});
+                if (mounted) setState(() => _delayDrag = null);
               },
             ),
           ),
@@ -105,19 +123,20 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           ListTile(
             title: const Text('Body text size'),
-            subtitle: Text('${_settings.fontSize.toStringAsFixed(1)} pt'),
+            subtitle: Text('${fontSize.toStringAsFixed(1)} pt'),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Slider(
-              value: _settings.fontSize,
+              value: fontSize,
               min: 8,
               max: 18,
               divisions: 20,
-              label: _settings.fontSize.toStringAsFixed(1),
-              onChanged: (v) async {
+              label: fontSize.toStringAsFixed(1),
+              onChanged: (v) => setState(() => _fontSizeDrag = v),
+              onChangeEnd: (v) async {
                 await _settings.setFontSize(v);
-                setState(() {});
+                if (mounted) setState(() => _fontSizeDrag = null);
               },
             ),
           ),

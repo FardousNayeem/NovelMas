@@ -14,14 +14,14 @@ import 'package:flutter_test/flutter_test.dart';
 /// Live suites are opt-in: they fetch real pages from novel sites.
 ///
 /// Run them with:
-///   INOVEL_LIVE=1 flutter test test/<file>.dart
+///   NOVELMAS_LIVE=1 flutter test `test/<file>.dart`
 ///
 /// Gated on an environment variable rather than a test tag, because a `skip:`
 /// in dart_test.yaml fires unconditionally and `exclude_tags` there conflicts
 /// with `--tags` on the command line, leaving no way to opt back in.
-String? get _liveSkip => Platform.environment['INOVEL_LIVE'] == '1'
+String? get _liveSkip => Platform.environment['NOVELMAS_LIVE'] == '1'
     ? null
-    : 'live suite; set INOVEL_LIVE=1 to run';
+    : 'live suite; set NOVELMAS_LIVE=1 to run';
 
 void main() {
   const targets = {

@@ -82,7 +82,18 @@ class DownloadManager {
 
   bool _running = false;
   bool _pauseRequested = false;
-  int? _cancelRequested;
+
+  /// The job the worker is inside right now, so a cancel can tell "stop after
+  /// this chapter" apart from "never start this one".
+  int? _activeJobId;
+
+  /// Jobs cancelled mid-flight that the worker has not noticed yet.
+  ///
+  /// A set rather than a single id: the worker only checks between chapters,
+  /// so two cancels in quick succession used to overwrite each other and leave
+  /// the first job to run later as though nothing had happened.
+  final _cancelRequested = <int>{};
+
   Completer<void>? _idle;
 
   bool get isRunning => _running;
@@ -99,11 +110,19 @@ class DownloadManager {
     _emit(_latest, message: 'Pausing after this chapter…');
   }
 
-  void cancel(int jobId) {
-    _cancelRequested = jobId;
-    if (!_running) {
-      unawaited(_jobs.setStatus(jobId, JobStatus.cancelled));
+  /// Cancels a job whether or not the worker has reached it yet.
+  ///
+  /// Only the job being fetched right now has to wait for the chapter in
+  /// flight. Anything merely queued is marked cancelled immediately, so the
+  /// worker never later picks up something the user already dismissed —
+  /// which is what happened when a cancel arrived while a *different* job was
+  /// running.
+  Future<void> cancel(int jobId) async {
+    if (_running && _activeJobId == jobId) {
+      _cancelRequested.add(jobId);
+      return;
     }
+    await _jobs.setStatus(jobId, JobStatus.cancelled);
   }
 
   /// Waits for the current chapter to finish. Used on app shutdown so a
@@ -133,6 +152,7 @@ class DownloadManager {
     } finally {
       _running = false;
       _pauseRequested = false;
+      _activeJobId = null;
       _emit(const QueueProgress(), message: 'Idle', running: false);
       _idle?.complete();
       _idle = null;
@@ -157,6 +177,7 @@ class DownloadManager {
     }
 
     await _jobs.setStatus(job.id, JobStatus.running);
+    _activeJobId = job.id;
 
     // Apply this job's spacing to the limiter guarding the host we are about
     // to hammer. Keyed off the novel's own URL, not the source's home: the
@@ -180,8 +201,7 @@ class DownloadManager {
     );
 
     while (cursor <= job.endPosition) {
-      if (_cancelRequested == job.id) {
-        _cancelRequested = null;
+      if (_cancelRequested.remove(job.id)) {
         await _jobs.checkpoint(job.id, cursor: cursor, doneCount: done,
             failedCount: failed, skippedCount: skipped);
         await _jobs.setStatus(job.id, JobStatus.cancelled);
@@ -267,16 +287,18 @@ class DownloadManager {
                 ? failure.challengeUrl
                 : source.loginPageUrl.toString(),
           );
-          _blocked.add(
-            BlockedJob(
+          if (!_blocked.isClosed) {
+            _blocked.add(
+              BlockedJob(
               jobId: job.id,
               sourceId: source.id,
               failure: failure,
-              url: failure is ChallengeRequiredFailure
-                  ? failure.challengeUrl
-                  : source.loginPageUrl.toString(),
-            ),
-          );
+                url: failure is ChallengeRequiredFailure
+                    ? failure.challengeUrl
+                    : source.loginPageUrl.toString(),
+              ),
+            );
+          }
           Log.warn('queue', 'Job ${job.id} blocked: ${failure.message}');
           return true;
       }

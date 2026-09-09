@@ -4,6 +4,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../core/log.dart';
 import '../../sources/generic/page_renderer.dart';
+import 'webview_host.dart';
 
 /// Renders pages in an offscreen WebView so the scraper sees what a reader
 /// sees.
@@ -87,6 +88,9 @@ class WebViewPageRenderer implements PageRenderer {
     final ready = Completer<InAppWebViewController>();
 
     final webView = HeadlessInAppWebView(
+      // Shares the profile — and so the signed-in session — with the browsing
+      // tab, and keeps WebView2 off the read-only folder beside the exe.
+      webViewEnvironment: WebViewHost.environment,
       initialSettings: InAppWebViewSettings(
         javaScriptEnabled: true,
         // Share the cookie store with the browsing tab so a chapter renders

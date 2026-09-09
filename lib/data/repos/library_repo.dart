@@ -254,7 +254,10 @@ class LibraryRepo {
       'WHERE id = ?',
       variables: [
         Variable.withInt(status.index),
-        Variable.withString(error ?? ''),
+        // `Variable<String>(null)` binds SQL NULL; `withString('')` would
+        // store an empty string, which the UI then renders as a blank error
+        // line under the chapter instead of no error at all.
+        Variable<String>(error),
         Variable.withInt(chapterId),
       ],
       updates: {_db.chapters},

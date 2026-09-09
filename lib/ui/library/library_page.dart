@@ -168,6 +168,7 @@ class NovelTile extends StatelessWidget {
 /// book rather than a broken-image icon.
 class NovelCover extends StatelessWidget {
   const NovelCover({
+    super.key,
     required this.url,
     required this.width,
     required this.height,

@@ -435,7 +435,25 @@ class VolumePdfBuilder {
     }
 
     // Fallback: tally the individual page objects.
+    //
+    // Scanned in windows rather than decoding the whole file at once: a
+    // 900-chapter volume runs to tens of megabytes, and turning all of it into
+    // one Dart string doubles that in memory for a number we only need
+    // approximately. The overlap is longer than the pattern, so no match can
+    // fall down the gap between windows.
     final pageObject = RegExp(r'/Type\s*/Page(?![s\w])');
-    return pageObject.allMatches(String.fromCharCodes(bytes)).length;
+    const window = 1 << 20;
+    const overlap = 64;
+
+    var count = 0;
+    var start = 0;
+    while (start < bytes.length) {
+      final end = (start + window).clamp(0, bytes.length);
+      final chunk = String.fromCharCodes(bytes.sublist(start, end));
+      count += pageObject.allMatches(chunk).length;
+      if (end == bytes.length) break;
+      start = end - overlap;
+    }
+    return count;
   }
 }

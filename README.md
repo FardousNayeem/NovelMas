@@ -3,6 +3,9 @@
 Offline novel downloader, PDF builder and reader for **Royal Road** and
 **wtr-lab**.
 
+Build and toolchain notes — including the CEF download, `xclip`, and the
+Windows WebView2 Runtime — are in [SETUP.md](SETUP.md).
+
 Point it at a novel's page, pick a chapter range, and it fetches chapters
 **one at a time with a deliberate gap between them**, stores the prose locally,
 and builds it into volume PDFs with a linked contents page and real PDF
@@ -84,6 +87,7 @@ lib/
   pdf/           fonts, HTML→widget layout, volume PDF builder
   queue/         sequential download manager, volume service, foreground service
   ui/            library, downloads, accounts, reader, settings
+    browser/     one browse tab over two engines (WebView, CEF)
 ```
 
 Adding a site is one `NovelSource` subclass plus one line in `SourceRegistry`.
@@ -129,15 +133,50 @@ that solved the challenge.
 | Platform | Status |
 |---|---|
 | Android | Full. Foreground service keeps downloads alive when backgrounded. |
-| Linux | Full, **except** the embedded login browser — see below. |
-| Windows / macOS | Should work; unverified on hardware. |
+| Linux | Full, including the in-app browser — via CEF, see below. |
+| Windows | Full, provided the WebView2 Runtime is present — see below. |
+| macOS | Should work; unverified on hardware. |
 | Web | **Not supported.** Browsers block cross-origin requests to the novel sites; no client-side code can work around it. The app shows an explanation instead of loading. |
 
-**Linux login:** `flutter_inappwebview` has no Linux implementation, and the
-WebKitGTK alternatives expose no way to read HttpOnly cookies — exactly where
-the session lives. So on Linux you sign in with your own browser and paste the
-cookie header into an import dialog, which verifies the session before accepting
-it.
+**Linux browsing:** `flutter_inappwebview` has no Linux implementation, and
+Flutter's Linux embedder has no platform-view support at all — which is why no
+plugin can drop a native browser widget into the widget tree there the way
+Android and Windows do.
+
+CEF sidesteps that rather than working around it. `webview_cef` runs a full
+Chromium *off-screen* and hands each frame to Flutter as a texture, so the
+browse tab composes like any other widget and behaves exactly as it does
+everywhere else: browse, sign in, clear a check, then press **Get chapters** and
+the page you are looking at goes straight to the parser — rendered DOM, scripts
+already run, session already established.
+
+Two consequences worth knowing:
+
+- **The first build downloads CEF** — roughly 330 MB, extracting to about 3 GB
+  under the package's `third/cef`, and `libcef_dll_wrapper` is compiled from
+  source. Later builds reuse it.
+- **Install `xclip`** (`sudo apt install xclip`). Without it you cannot paste
+  into the CEF surface, which is exactly what you want when typing a password.
+
+**Signing in without the browse tab.** The Accounts screen keeps a second route,
+used when CEF did not start and on a Windows box with no WebView2 Runtime: it
+drives an installed Chrome over the DevTools Protocol. `Storage.getCookies`
+returns every cookie in the profile — HttpOnly and `cf_clearance` included —
+along with the user agent that earned them, so the session transfers just as
+completely. It runs in the page renderer's own profile, so signing in there also
+signs in every later headless render. Failing that, "Paste cookies instead"
+takes a cookie header copied from your own browser.
+
+**Windows WebView2:** the embedded browser there is a wrapper over Microsoft's
+WebView2 Runtime, which ships with Windows 11 but not dependably with Windows
+10. Two of its defaults are hostile: it writes its profile to `<exe>\WebView2`
+and *takes the process down* — not an exception, the whole app — when that
+folder is read-only, which is the normal case for anything under Program Files.
+So the app creates its own `WebViewEnvironment` at startup, pointed at the
+per-user support directory, and checks the runtime is installed before opening
+a WebView at all. Where it is missing the browse tab disappears and login falls
+back to the same manual cookie import Linux uses, with the reason shown on the
+Accounts screen.
 
 **Linux keychain:** `flutter_secure_storage` needs libsecret plus a running
 keyring daemon. Without one, every call throws — the app detects this, keeps
@@ -150,6 +189,25 @@ sudo apt install libsecret-1-dev libsecret-1-0
 **Android 15:** `dataSync` foreground services are capped at six hours per 24,
 and cannot be started from a boot receiver. That is why progress is checkpointed
 per chapter and jobs resume on next launch rather than unattended.
+
+## Dark mode
+
+The app itself is dark by default on every platform — it is a reading tool, and
+a light chrome wrapped around a dark page is the worst of both. `system` and
+`light` are still there in Settings.
+
+Browsed pages are *asked* to go dark rather than forced. Forcing it — inverting
+colours, or Chromium's algorithmic darkening — ruins sites that were never
+designed for it: cover art goes negative and brand colours turn to mud. So the
+browse tab states a preference the two ways a page can hear one: `color-scheme:
+dark` on the root, and `matchMedia('(prefers-color-scheme: dark)')` answering
+true. Sites with a dark theme switch to it; sites without one render exactly as
+they always did, which is the intended outcome rather than a shortfall.
+
+The one gap is a site that themes purely through the CSS media query and never
+asks in JavaScript: only the engine can change that, so such a page stays light.
+Android additionally gets the engine-level answer through
+`algorithmicDarkeningAllowed`.
 
 ## Fonts
 

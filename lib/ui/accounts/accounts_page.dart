@@ -5,6 +5,7 @@ import '../../core/platform_caps.dart';
 import '../../data/db/app_database.dart';
 import '../../sources/novel_source.dart';
 import '../controllers/accounts_controller.dart';
+import 'chrome_login_dialog.dart';
 import 'cookie_import_dialog.dart';
 import 'webview_login_page.dart';
 
@@ -29,6 +30,15 @@ class AccountsPage extends StatelessWidget {
                     'The system keychain is unavailable, so passwords will not '
                     'be remembered between launches. On Linux this usually '
                     'means libsecret or a keyring daemon is missing.',
+              ),
+            if (PlatformCaps.embeddedWebViewProblem != null)
+              _Notice(
+                icon: Icons.public_off,
+                // Says what is missing *and* what to do instead. A hidden
+                // browse tab with no explanation just reads as a broken build.
+                text: 'There is no browse tab because '
+                    '${PlatformCaps.embeddedWebViewProblem} '
+                    '${chromeLoginAvailable ? 'Sign in with browser opens a real Chrome instead and copies the session across, so nothing is lost.' : 'Install Chrome to sign in through it, or use Import session to paste the cookie header by hand.'}',
               ),
             for (final source in controller.sources)
               _SourceCard(
@@ -128,7 +138,7 @@ class _SourceCard extends StatelessWidget {
                     onPressed: busy ? null : () => _browserSignIn(context),
                     icon: const Icon(Icons.open_in_browser, size: 18),
                     label: Text(
-                      PlatformCaps.hasEmbeddedWebView
+                      PlatformCaps.hasInAppWebView || chromeLoginAvailable
                           ? 'Sign in with browser'
                           : 'Import session',
                     ),
@@ -202,7 +212,7 @@ class _SourceCard extends StatelessWidget {
             title: const Text('Browser check needed'),
             content: Text(
               '$message\n\n'
-              '${PlatformCaps.hasEmbeddedWebView ? 'Open the site in an embedded browser to clear it?' : 'Sign in with your own browser and import the session?'}',
+              '${PlatformCaps.hasInAppWebView || chromeLoginAvailable ? 'Open the site in a browser to clear it?' : 'Sign in with your own browser and import the session?'}',
             ),
             actions: [
               TextButton(
@@ -225,9 +235,13 @@ class _SourceCard extends StatelessWidget {
   Future<void> _browserSignIn(BuildContext context, {String? startUrl}) async {
     final controller = Get.find<AccountsController>();
 
-    final imported = PlatformCaps.hasEmbeddedWebView
+    // Three ways in, best first: the embedded browser; a real Chrome driven
+    // over the DevTools protocol, which can hand back the HttpOnly session
+    // cookie the embedded one would have; and pasting the header by hand.
+    final imported = PlatformCaps.hasInAppWebView
         ? await showWebViewLogin(context, source: source, startUrl: startUrl)
-        : await showCookieImport(context, source: source);
+        : await (showChromeLogin(context, source: source, startUrl: startUrl) ??
+            showCookieImport(context, source: source));
 
     if (!imported || !context.mounted) return;
 

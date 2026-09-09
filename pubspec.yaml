@@ -48,6 +48,7 @@ dependencies:
   url_launcher: ^6.3.1
 
   intl: ^0.20.2
+  webview_cef: ^0.6.2
 
 dev_dependencies:
   flutter_test:

@@ -56,6 +56,13 @@ class VolumeService {
     final volume = await _library.volume(novel.id, volumeNumber);
     if (volume == null) return null;
 
+    // Captured before the rebuild: the filename carries the chapter range, so
+    // a volume rebuilt after more chapters landed writes to a *different* file
+    // — "Vol 01 (Ch 1-37).pdf" becomes "Vol 01 (Ch 1-50).pdf". Without this
+    // the superseded PDF stays on disk forever, and the library folder fills
+    // with near-duplicate volumes that nothing points at.
+    final previousPdf = volume.pdfPath;
+
     try {
       final built = await _builder.build(
         novel: novel,
@@ -72,6 +79,12 @@ class VolumeService {
         pageCount: built.pageCount,
         byteSize: built.byteSize,
       );
+
+      // Only after the row points at the new file, so a failure here leaves a
+      // stray file rather than a volume with no readable PDF.
+      if (previousPdf != null && previousPdf != built.path) {
+        await _deleteQuietly(previousPdf);
+      }
       return built;
     } catch (e, st) {
       Log.error('pdf', 'Failed to build volume $volumeNumber', '$e\n$st');
@@ -103,5 +116,15 @@ class VolumeService {
     if (path == null) return;
     final file = File(path);
     if (await file.exists()) await file.delete();
+  }
+
+  static Future<void> _deleteQuietly(String path) async {
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } catch (e) {
+      // A leftover file is untidy, not broken.
+      Log.warn('pdf', 'Could not remove the superseded PDF $path', e);
+    }
   }
 }

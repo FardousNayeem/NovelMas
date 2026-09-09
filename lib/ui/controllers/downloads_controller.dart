@@ -68,13 +68,9 @@ class DownloadsController extends GetxController {
     await _services.jobs.setStatus(job.id, JobStatus.paused);
   }
 
-  Future<void> cancel(JobRow job) async {
-    if (job.status == JobStatus.running) {
-      _services.queue.cancel(job.id);
-      return;
-    }
-    await _services.jobs.setStatus(job.id, JobStatus.cancelled);
-  }
+  /// The queue decides for itself whether this job is the one in flight, so
+  /// there is no status check to get wrong here.
+  Future<void> cancel(JobRow job) => _services.queue.cancel(job.id);
 
   Future<void> remove(JobRow job) => _services.jobs.deleteJob(job.id);
 

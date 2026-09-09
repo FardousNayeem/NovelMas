@@ -14,6 +14,7 @@ class SettingsRepo {
   static const _keyAutoBuild = 'pdf.autoBuild';
   static const _keyMaxAttempts = 'download.maxAttempts';
   static const _keyThemeMode = 'ui.themeMode';
+  static const _keyReaderTheme = 'reader.theme';
 
   /// Three seconds of idle time between one chapter finishing and the next
   /// request going out. Both sites sit behind Cloudflare and a tight loop is
@@ -76,6 +77,17 @@ class SettingsRepo {
       _put(_keyMaxAttempts, value.clamp(1, 10).toString());
 
   /// `system`, `light` or `dark`.
-  String get themeMode => _cache[_keyThemeMode] ?? 'system';
+  ///
+  /// Dark by default on every platform rather than following the OS. This is a
+  /// reading tool: most of its use is long sessions of body text, often at
+  /// night, and a light chrome around a dark page is the worst of both. The
+  /// setting still offers `system` and `light` for anyone who disagrees.
+  String get themeMode => _cache[_keyThemeMode] ?? 'dark';
   Future<void> setThemeMode(String value) => _put(_keyThemeMode, value);
+
+  /// `paper`, `sepia` or `night`. Kept apart from [themeMode]: the page tint
+  /// is a reading preference, and wanting a dark app is not the same as
+  /// wanting an inverted page.
+  String get readerTheme => _cache[_keyReaderTheme] ?? 'night';
+  Future<void> setReaderTheme(String value) => _put(_keyReaderTheme, value);
 }

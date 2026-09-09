@@ -29,11 +29,21 @@ class AppPaths {
     final paths = AppPaths._(support, documents);
     await paths.cookies.create(recursive: true);
     await paths.library.create(recursive: true);
+    await paths.webViewData.create(recursive: true);
     return _instance = paths;
   }
 
   /// Persisted cookie jar, one subdirectory per host handled by cookie_jar.
   Directory get cookies => Directory(p.join(support.path, 'cookies'));
+
+  /// Where the embedded browser keeps its profile.
+  ///
+  /// WebView2 on Windows defaults this to a `WebView2` folder beside the
+  /// executable, and *crashes the process* if that folder cannot be written —
+  /// which is the normal case for anything installed under Program Files. It
+  /// has to be pointed somewhere the user owns before the first WebView is
+  /// created.
+  Directory get webViewData => Directory(p.join(support.path, 'webview'));
 
   /// Root for generated PDFs: `library/<novelId>/<file>.pdf`.
   Directory get library => Directory(p.join(documents.path, 'library'));

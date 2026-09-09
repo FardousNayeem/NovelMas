@@ -27,9 +27,22 @@ class HttpService {
   /// Must match the WebView's UA exactly. Cloudflare binds `cf_clearance` to
   /// the user agent that solved the challenge, so a mismatch silently
   /// invalidates the very cookie the WebView login went to get.
-  static const desktopUserAgent =
-      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
+  ///
+  /// The platform token has to match too, and it is the one part the user
+  /// cannot correct by pasting: a Windows user handed an `X11; Linux` default
+  /// would import a perfectly good session and watch every request fail. So
+  /// the default is built from the platform actually running, and the manual
+  /// import offers it as a starting point rather than a fact.
+  static String get desktopUserAgent =>
+      'Mozilla/5.0 ($_platformToken) AppleWebKit/537.36 (KHTML, like Gecko) '
       'Chrome/128.0.0.0 Safari/537.36';
+
+  static String get _platformToken {
+    if (Platform.isWindows) return 'Windows NT 10.0; Win64; x64';
+    if (Platform.isMacOS) return 'Macintosh; Intel Mac OS X 10_15_7';
+    if (Platform.isAndroid) return 'Linux; Android 14';
+    return 'X11; Linux x86_64';
+  }
 
   static String _userAgent = desktopUserAgent;
 
@@ -38,9 +51,10 @@ class HttpService {
   /// Called by the WebView login once it knows the real UA of the embedded
   /// browser, so subsequent HTTP requests present the same identity.
   static void adoptUserAgent(String ua) {
-    if (ua.trim().isEmpty) return;
-    _userAgent = ua.trim();
-    Log.info('http', 'Adopted WebView user agent');
+    final trimmed = ua.trim();
+    if (trimmed.isEmpty || trimmed == _userAgent) return;
+    _userAgent = trimmed;
+    Log.info('http', 'Adopted browser user agent');
   }
 
   static HttpService? _instance;

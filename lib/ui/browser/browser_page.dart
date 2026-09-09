@@ -1,16 +1,22 @@
+import 'dart:collection';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:get/get.dart';
 
 import '../../app_services.dart';
 import '../../core/log.dart';
+import '../../core/platform_caps.dart';
 import '../../sources/novel_source.dart';
 import '../../sources/generic_source.dart';
 import '../../sources/source_registry.dart';
 import '../controllers/library_controller.dart';
 import '../library/download_range_sheet.dart';
 import '../theme/tokens.dart';
-import 'webview_session.dart';
+import 'browser_engine.dart';
+import 'cef_browser_view.dart';
+import 'dark_web.dart';
+import 'webview_host.dart';
 
 /// Browse the novel sites in-app, then grab what you are looking at.
 ///
@@ -29,7 +35,11 @@ class BrowserPage extends StatefulWidget {
 }
 
 class _BrowserPageState extends State<BrowserPage> {
-  InAppWebViewController? _controller;
+  /// Whichever engine is embedded here — `flutter_inappwebview` on Android,
+  /// iOS, macOS and Windows; CEF on Linux. Everything below this line is
+  /// written once against the abstraction.
+  BrowserEngine? _engine;
+
   final _urlBar = TextEditingController();
 
   double _progress = 0;
@@ -44,6 +54,13 @@ class _BrowserPageState extends State<BrowserPage> {
   bool get _isGeneric => _match?.source.id == GenericSource.sourceId;
 
   SourceRegistry get _sources => AppServices.instance.sources;
+
+  /// The WebView keeps delivering progress and navigation callbacks for a
+  /// frame or two after the tab is swapped away, so every one of them checks.
+  void _set(VoidCallback change) {
+    if (!mounted) return;
+    setState(change);
+  }
 
   @override
   void dispose() {
@@ -76,25 +93,7 @@ class _BrowserPageState extends State<BrowserPage> {
             sources: _sources.dedicated,
             onPick: (source) => _go(source.homeUrl.toString()),
           ),
-          Expanded(
-            child: InAppWebView(
-              initialUrlRequest: URLRequest(url: WebUri(home.toString())),
-              initialSettings: InAppWebViewSettings(
-                javaScriptEnabled: true,
-                thirdPartyCookiesEnabled: true,
-                sharedCookiesEnabled: true,
-                supportZoom: true,
-              ),
-              onWebViewCreated: (c) => _controller = c,
-              onProgressChanged: (_, p) =>
-                  setState(() => _progress = p / 100),
-              onLoadStop: (controller, url) async {
-                await WebViewSession.adoptUserAgent(controller);
-                _onUrlChanged(url);
-              },
-              onUpdateVisitedHistory: (_, url, _) => _onUrlChanged(url),
-            ),
-          ),
+          Expanded(child: _browser(home)),
         ],
       ),
       floatingActionButton: _match == null
@@ -127,7 +126,53 @@ class _BrowserPageState extends State<BrowserPage> {
     );
   }
 
-  void _onUrlChanged(WebUri? url) {
+  /// The browse surface itself, one widget per engine.
+  Widget _browser(Uri home) {
+    if (PlatformCaps.hasInAppWebView) {
+      return InAppWebView(
+        // Windows binds a WebView to an environment; the default one writes
+        // beside the executable and takes the process down when that is
+        // read-only.
+        webViewEnvironment: WebViewHost.environment,
+        initialUrlRequest: URLRequest(url: WebUri(home.toString())),
+        initialSettings: InAppWebViewSettings(
+          javaScriptEnabled: true,
+          thirdPartyCookiesEnabled: true,
+          sharedCookiesEnabled: true,
+          supportZoom: true,
+          // Android's engine-level answer to the same question: report the
+          // app's dark theme to the page, and darken only where the site has
+          // opted in. The successor to the deprecated `forceDark`, which
+          // inverted everything and mangled sites with no dark design.
+          algorithmicDarkeningAllowed: true,
+        ),
+        initialUserScripts: UnmodifiableListView([
+          UserScript(
+            source: DarkWeb.script,
+            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          ),
+        ]),
+        onWebViewCreated: (c) => _engine = InAppWebViewEngine(c),
+        onProgressChanged: (_, p) => _set(() => _progress = p / 100),
+        onLoadStop: (_, url) async {
+          await _engine?.adoptUserAgent();
+          _onUrlChanged(url);
+        },
+        onUpdateVisitedHistory: (_, url, _) => _onUrlChanged(url),
+      );
+    }
+
+    return CefBrowserView(
+      initialUrl: home,
+      onEngineReady: (engine) => _engine = engine,
+      onUrlChanged: _onUrlChanged,
+      // CEF reports start and end rather than a percentage, so the bar is
+      // indeterminate-ish: full or hidden.
+      onLoadingChanged: (loading) => _set(() => _progress = loading ? 0.4 : 1),
+    );
+  }
+
+  void _onUrlChanged(Uri? url) {
     if (url == null) return;
     final text = url.toString();
     _urlBar.text = text;
@@ -138,7 +183,7 @@ class _BrowserPageState extends State<BrowserPage> {
     // on a chapter page too.
     final match = parsed == null ? null : _sources.resolve(text);
 
-    setState(() {
+    _set(() {
       _current = parsed;
       _match = match;
     });
@@ -148,7 +193,9 @@ class _BrowserPageState extends State<BrowserPage> {
     var text = input.trim();
     if (text.isEmpty) return;
     if (!text.startsWith('http')) text = 'https://$text';
-    await _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(text)));
+    final url = Uri.tryParse(text);
+    if (url == null) return;
+    await _engine?.loadUrl(url);
   }
 
   /// Hands the page you are looking at to the downloader.
@@ -156,11 +203,12 @@ class _BrowserPageState extends State<BrowserPage> {
     final match = _match;
     if (match == null) return;
 
-    setState(() => _working = true);
+    _set(() => _working = true);
     try {
       // Carry the browsing session across first, or the headless fetch runs
       // signed-out and every chapter comes back locked.
-      final synced = await WebViewSession.sync(_current ?? match.url);
+      final synced =
+          await _engine?.syncCookies(_current ?? match.url) ?? 0;
       if (synced == 0) {
         Log.warn('browser', 'No cookies to carry over; fetching signed-out');
       }
@@ -211,18 +259,18 @@ class _BrowserPageState extends State<BrowserPage> {
       Log.error('browser', 'Grab failed', e);
       if (mounted) _say('$e');
     } finally {
-      if (mounted) setState(() => _working = false);
+      _set(() => _working = false);
     }
   }
 
   /// Copies the live DOM out of the WebView for the analyser to read.
   Future<void> _captureRenderedPage() async {
     final url = _current;
-    final controller = _controller;
-    if (url == null || controller == null) return;
+    final engine = _engine;
+    if (url == null || engine == null) return;
 
     try {
-      final html = await controller.getHtml();
+      final html = await engine.renderedHtml();
       if (html == null || html.trim().isEmpty) {
         Log.warn('browser', 'WebView returned no HTML; falling back to fetch');
         return;

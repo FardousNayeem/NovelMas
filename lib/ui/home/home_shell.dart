@@ -20,22 +20,24 @@ class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
   /// Browsing is the primary way in — you sign in and find novels on the site
-  /// itself — but it needs an embedded WebView, which Linux does not have. On
-  /// those platforms the tab is omitted and adding by URL is the way in.
-  static final bool _canBrowse = PlatformCaps.hasEmbeddedWebView;
-
-  static final List<({IconData icon, IconData selected, String label})>
-      _destinations = [
-    if (_canBrowse)
-      (icon: Icons.travel_explore_outlined, selected: Icons.travel_explore, label: 'Browse'),
-    (icon: Icons.local_library_outlined, selected: Icons.local_library, label: 'Library'),
-    (icon: Icons.download_outlined, selected: Icons.download, label: 'Downloads'),
-    (icon: Icons.person_outline, selected: Icons.person, label: 'Accounts'),
-    (icon: Icons.settings_outlined, selected: Icons.settings, label: 'Settings'),
-  ];
+  /// itself — but it needs an embedded WebView. Linux has none, and Windows
+  /// only has one when the WebView2 Runtime is installed, which boot decides.
+  /// Where there is none the tab is omitted and adding by URL is the way in.
+  ///
+  /// Read per build rather than cached in a `static final`: that would freeze
+  /// whatever the answer happened to be the first time any shell was built.
+  List<({IconData icon, IconData selected, String label})> get _destinations => [
+        if (PlatformCaps.hasEmbeddedWebView)
+          (icon: Icons.travel_explore_outlined, selected: Icons.travel_explore, label: 'Browse'),
+        (icon: Icons.local_library_outlined, selected: Icons.local_library, label: 'Library'),
+        (icon: Icons.download_outlined, selected: Icons.download, label: 'Downloads'),
+        (icon: Icons.person_outline, selected: Icons.person, label: 'Accounts'),
+        (icon: Icons.settings_outlined, selected: Icons.settings, label: 'Settings'),
+      ];
 
   Widget get _page {
-    final label = _destinations[_index].label;
+    final destinations = _destinations;
+    final label = destinations[_index.clamp(0, destinations.length - 1)].label;
     return switch (label) {
       'Browse' => const BrowserPage(),
       'Library' => const LibraryPage(),
@@ -48,6 +50,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 720;
+    final destinations = _destinations;
 
     if (wide) {
       return Scaffold(
@@ -65,7 +68,7 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
               destinations: [
-                for (final d in _destinations)
+                for (final d in destinations)
                   NavigationRailDestination(
                     icon: Icon(d.icon),
                     selectedIcon: Icon(d.selected),
@@ -86,7 +89,7 @@ class _HomeShellState extends State<HomeShell> {
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: [
-          for (final d in _destinations)
+          for (final d in destinations)
             NavigationDestination(
               icon: Icon(d.icon),
               selectedIcon: Icon(d.selected),

@@ -391,8 +391,10 @@ class _VolumesSection extends StatelessWidget {
                     ? IconButton(
                         icon: const Icon(Icons.refresh),
                         tooltip: 'Rebuild',
-                        onPressed: () =>
-                            services.volumes.buildVolume(novel, volume.number),
+                        // `buildVolume` rethrows so the queue can log it.
+                        // Left unawaited this became an unhandled async error
+                        // and the user got no sign either way.
+                        onPressed: () => _rebuild(context, novel, volume),
                       )
                     : const Icon(Icons.chevron_right),
                 onTap: () => Get.to<void>(
@@ -403,6 +405,25 @@ class _VolumesSection extends StatelessWidget {
         );
       },
     );
+  }
+
+  static Future<void> _rebuild(
+    BuildContext context,
+    NovelRow novel,
+    VolumeRow volume,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(content: Text('Rebuilding volume ${volume.number}…')),
+    );
+    try {
+      await AppServices.instance.volumes.buildVolume(novel, volume.number);
+      messenger.showSnackBar(
+        SnackBar(content: Text('Volume ${volume.number} rebuilt')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Rebuild failed: $e')));
+    }
   }
 }
 
@@ -442,13 +463,52 @@ class _ChapterTile extends StatelessWidget {
               style: Theme.of(context).textTheme.labelSmall,
             ),
       trailing: alreadyHave
-          ? null
+          ? const Icon(Icons.chevron_right, size: 18)
           : IconButton(
               icon: const Icon(Icons.download, size: 18),
               tooltip: 'Download this chapter',
               onPressed: () => _queueOne(context),
             ),
-      onTap: alreadyHave ? null : () => _queueOne(context),
+      // A downloaded chapter used to be the one thing you could not tap: the
+      // handler was null, so the chapter you already had was unreachable and
+      // the only way in was to open its whole volume and hunt for it.
+      onTap: alreadyHave ? () => _open(context) : () => _queueOne(context),
+    );
+  }
+
+  /// Opens the volume that contains this chapter, positioned on it.
+  Future<void> _open(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final volumes = await AppServices.instance.library.volumes(novel.id);
+
+    VolumeRow? holder;
+    for (final volume in volumes) {
+      if (volume.pdfPath == null) continue;
+      if (chapter.position < volume.startPosition) continue;
+      if (chapter.position > volume.endPosition) continue;
+      holder = volume;
+      break;
+    }
+
+    if (holder == null) {
+      // The text is downloaded but no PDF covers it yet — say so, rather than
+      // opening a reader with nothing in it.
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No volume PDF covers this chapter yet. Build one from the menu.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    Get.to<void>(
+      () => ReaderPage(
+        novel: novel,
+        volume: holder!,
+        initialChapter: chapter.position,
+      ),
     );
   }
 

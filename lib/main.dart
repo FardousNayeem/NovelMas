@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart';
 
 import 'app.dart';
@@ -8,6 +10,21 @@ import 'ui/home/home_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Route framework and uncaught async errors into the in-app log.
+  //
+  // Without this they go to the console, which a user running a packaged
+  // desktop build never sees — so "it just died" arrives with no evidence.
+  // The Downloads screen already shows this log.
+  final presentError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    Log.error('flutter', details.exceptionAsString(), details.stack);
+    presentError?.call(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    Log.error('flutter', 'Uncaught error', '$error\n$stack');
+    return true;
+  };
 
   if (!PlatformCaps.isSupported) {
     runApp(

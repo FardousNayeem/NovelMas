@@ -33,7 +33,18 @@ class ProcessPageRenderer implements PageRenderer {
     'chromium-browser',
     'brave-browser',
     'microsoft-edge',
+    // Windows spellings, for a machine with no WebView2 Runtime but a browser.
+    'chrome',
+    'msedge',
   ];
+
+  /// The renderer detection settled on, if any.
+  ///
+  /// Exposed so the interactive sign-in can drive the *same* browser and the
+  /// *same* profile: a session established there is then already present for
+  /// every later render.
+  static ProcessPageRenderer? _detected;
+  static ProcessPageRenderer? get detected => _detected;
 
   /// Returns a renderer if a usable browser is installed, else null.
   static Future<ProcessPageRenderer?> detect() async {
@@ -47,7 +58,7 @@ class ProcessPageRenderer implements PageRenderer {
       await profile.create(recursive: true);
 
       Log.info('renderer', 'Using $name for page rendering');
-      return ProcessPageRenderer._(path, profile);
+      return _detected = ProcessPageRenderer._(path, profile);
     }
     Log.info(
       'renderer',
@@ -56,11 +67,21 @@ class ProcessPageRenderer implements PageRenderer {
     return null;
   }
 
+  /// Locates an executable on PATH.
+  ///
+  /// Windows has no `which`; asking for it there fails silently and the
+  /// fallback renderer — the only one a Windows box without the WebView2
+  /// Runtime has — never starts.
   static Future<String?> _which(String name) async {
+    final finder = Platform.isWindows ? 'where' : 'which';
     try {
-      final result = await Process.run('which', [name]);
+      final result = await Process.run(finder, [name]);
       if (result.exitCode != 0) return null;
-      final path = (result.stdout as String).trim();
+      // `where` can return several matches, one per line.
+      final path = (result.stdout as String)
+          .split(RegExp(r'[\r\n]+'))
+          .map((line) => line.trim())
+          .firstWhere((line) => line.isNotEmpty, orElse: () => '');
       return path.isEmpty ? null : path;
     } catch (_) {
       return null;
