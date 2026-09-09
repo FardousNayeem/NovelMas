@@ -1,5 +1,5 @@
 name: novelmas
-description: "Offline novel downloader, PDF builder and reader."
+description: "Offline novel downloader, PDF builder and Reader."
 publish_to: 'none'
 version: 1.0.0
 
@@ -23,7 +23,7 @@ dependencies:
   html: ^0.15.7
 
   # Embedded WebView login (Android / iOS / macOS / Windows — NOT Linux)
-  flutter_inappwebview: ^6.1.5
+  flutter_inappwebview: any
 
   # PDF generation + viewing
   pdf: ^3.13.0
