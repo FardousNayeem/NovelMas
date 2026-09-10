@@ -22,9 +22,6 @@ dependencies:
   # Parsing
   html: ^0.15.7
 
-  # Embedded WebView login (Android / iOS / macOS / Windows — NOT Linux)
-  flutter_inappwebview: any
-
   # PDF generation + viewing
   pdf: ^3.13.0
   printing: ^5.15.0
@@ -48,7 +45,11 @@ dependencies:
   url_launcher: ^6.3.1
 
   intl: ^0.20.2
+
+  # Embedded browser. CEF on desktop because Flutter's Linux embedder has no
+  # platform views; the system WebView on Android.
   webview_cef: ^0.6.2
+  webview_flutter: ^4.14.1
 
 dev_dependencies:
   flutter_test:

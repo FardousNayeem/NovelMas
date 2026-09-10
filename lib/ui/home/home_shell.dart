@@ -35,16 +35,43 @@ class _HomeShellState extends State<HomeShell> {
         (icon: Icons.settings_outlined, selected: Icons.settings, label: 'Settings'),
       ];
 
+  /// Indices the user has actually opened.
+  ///
+  /// The stack below keeps every visited tab alive, but building all of them
+  /// up front would start a browser nobody asked for, so a tab stays an empty
+  /// box until it is first selected.
+  final _visited = <int>{0};
+
+  static Widget _pageFor(String label) => switch (label) {
+        'Browse' => const BrowserPage(),
+        'Library' => const LibraryPage(),
+        'Downloads' => const DownloadsPage(),
+        'Accounts' => const AccountsPage(),
+        _ => const SettingsPage(),
+      };
+
+  /// Keeps visited tabs alive across switches.
+  ///
+  /// Rebuilding the browse tab on every visit used to mean tearing down a whole
+  /// Chromium and starting another one, which costs seconds and drops you back
+  /// on the home page having lost whatever you were reading. An `IndexedStack`
+  /// keeps the state — and the session — where it was.
   Widget get _page {
     final destinations = _destinations;
-    final label = destinations[_index.clamp(0, destinations.length - 1)].label;
-    return switch (label) {
-      'Browse' => const BrowserPage(),
-      'Library' => const LibraryPage(),
-      'Downloads' => const DownloadsPage(),
-      'Accounts' => const AccountsPage(),
-      _ => const SettingsPage(),
-    };
+    final index = _index.clamp(0, destinations.length - 1);
+    _visited.add(index);
+
+    return IndexedStack(
+      index: index,
+      sizing: StackFit.expand,
+      children: [
+        for (var i = 0; i < destinations.length; i++)
+          if (_visited.contains(i))
+            _pageFor(destinations[i].label)
+          else
+            const SizedBox.shrink(),
+      ],
+    );
   }
 
   @override

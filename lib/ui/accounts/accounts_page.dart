@@ -138,7 +138,7 @@ class _SourceCard extends StatelessWidget {
                     onPressed: busy ? null : () => _browserSignIn(context),
                     icon: const Icon(Icons.open_in_browser, size: 18),
                     label: Text(
-                      PlatformCaps.hasInAppWebView || chromeLoginAvailable
+                      PlatformCaps.hasEmbeddedWebView || chromeLoginAvailable
                           ? 'Sign in with browser'
                           : 'Import session',
                     ),
@@ -212,7 +212,7 @@ class _SourceCard extends StatelessWidget {
             title: const Text('Browser check needed'),
             content: Text(
               '$message\n\n'
-              '${PlatformCaps.hasInAppWebView || chromeLoginAvailable ? 'Open the site in a browser to clear it?' : 'Sign in with your own browser and import the session?'}',
+              '${PlatformCaps.hasEmbeddedWebView || chromeLoginAvailable ? 'Open the site in a browser to clear it?' : 'Sign in with your own browser and import the session?'}',
             ),
             actions: [
               TextButton(
@@ -238,7 +238,7 @@ class _SourceCard extends StatelessWidget {
     // Three ways in, best first: the embedded browser; a real Chrome driven
     // over the DevTools protocol, which can hand back the HttpOnly session
     // cookie the embedded one would have; and pasting the header by hand.
-    final imported = PlatformCaps.hasInAppWebView
+    final imported = PlatformCaps.hasEmbeddedWebView
         ? await showWebViewLogin(context, source: source, startUrl: startUrl)
         : await (showChromeLogin(context, source: source, startUrl: startUrl) ??
             showCookieImport(context, source: source));

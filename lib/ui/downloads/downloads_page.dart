@@ -252,7 +252,7 @@ class _BlockedBanner extends StatelessWidget {
                   onPressed: () => _resolve(context),
                   icon: const Icon(Icons.open_in_browser, size: 18),
                   label: Text(
-                    PlatformCaps.hasInAppWebView || chromeLoginAvailable
+                    PlatformCaps.hasEmbeddedWebView || chromeLoginAvailable
                         ? 'Open browser'
                         : 'Import session',
                   ),
@@ -270,7 +270,7 @@ class _BlockedBanner extends StatelessWidget {
     final source = services.sources.byId(blocked.sourceId);
     if (source == null) return;
 
-    final ok = PlatformCaps.hasInAppWebView
+    final ok = PlatformCaps.hasEmbeddedWebView
         ? await showWebViewLogin(
             context,
             source: source,

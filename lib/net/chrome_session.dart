@@ -10,22 +10,18 @@ import 'http_service.dart';
 /// Signs in through a real Chrome, and copies the resulting session into the
 /// download queue.
 ///
-/// This is the Linux answer to the embedded WebView, and it is a better one
-/// than it first sounds. `flutter_inappwebview` has no Linux build, and the
-/// WebKitGTK widgets that do exist cannot hand back an HttpOnly cookie — which
-/// is exactly where the session and Cloudflare's `cf_clearance` live. But the
-/// app already drives Chrome on Linux to render JavaScript sites, and Chrome
-/// carries a remote-control interface that has no such gap: the DevTools
-/// Protocol's `Storage.getCookies` returns every cookie the browser holds,
-/// HttpOnly ones included, plus the user agent that earned them.
+/// This is the fallback for when the embedded browser cannot be brought up at
+/// all — a desktop where CEF failed to start, most likely — and it is a better
+/// one than it first sounds. The app already drives an installed Chrome to
+/// render JavaScript sites, and Chrome carries a remote-control interface with
+/// no gaps: the DevTools Protocol's `Storage.getCookies` returns every cookie
+/// the browser holds, HttpOnly ones included, plus the user agent that earned
+/// them.
 ///
 /// So the user signs in — or clears a Turnstile — in an ordinary Chrome window
-/// driven by this class, and the cookies land in the same Dio jar the WebView
-/// login fills on Android and Windows. The profile is the renderer's own, so
-/// the session is simultaneously available to every later page render.
-///
-/// It is also the fallback for a Windows machine that has a browser but no
-/// WebView2 Runtime.
+/// driven by this class, and the cookies land in the same Dio jar the embedded
+/// browser fills. The profile is the renderer's own, so the session is
+/// simultaneously available to every later page render.
 class ChromeSession {
   ChromeSession._(this._process, this._port);
 

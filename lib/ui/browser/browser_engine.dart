@@ -1,20 +1,20 @@
 import 'dart:convert';
 import 'dart:io' as io;
 
-import 'package:flutter_inappwebview/flutter_inappwebview.dart' as iaw;
 import 'package:webview_cef/webview_cef.dart' as cef;
+import 'package:webview_flutter/webview_flutter.dart' as wf;
 
 import '../../core/log.dart';
+import '../../net/android_cookies.dart';
 import '../../net/http_service.dart';
-import 'webview_session.dart';
 
 /// What the browse tab needs from whichever browser engine is embedded.
 ///
-/// Two engines back this: `flutter_inappwebview` on Android, iOS, macOS and
-/// Windows, and CEF on Linux. They share no types at all, so the tab talks to
-/// this instead of branching on platform in a dozen places — and, more to the
-/// point, so the "grab this page" flow is written once and behaves identically
-/// wherever it runs.
+/// Two engines back this: CEF on Windows, macOS and Linux, and the system
+/// WebView through `webview_flutter` on Android. They share no types at all, so
+/// the tab talks to this instead of branching on platform in a dozen places —
+/// and, more to the point, so the "grab this page" flow is written once and
+/// behaves identically wherever it runs.
 abstract class BrowserEngine {
   /// Navigates the visible browser.
   Future<void> loadUrl(Uri url);
@@ -45,36 +45,42 @@ abstract class BrowserEngine {
   Future<int> syncCookies(Uri saveTo);
 }
 
-/// Engine backed by `flutter_inappwebview`.
-class InAppWebViewEngine implements BrowserEngine {
-  InAppWebViewEngine(this._controller);
+/// Shared plumbing: both engines return JavaScript results as loosely typed
+/// values and both file cookies the same way.
+abstract class _BaseEngine implements BrowserEngine {
+  /// A JavaScript result as the bridge encoded it, which is sometimes a bare
+  /// string and sometimes a JSON-encoded one.
+  static String? decodeJs(Object? result) {
+    if (result is! String) return null;
+    if (result.length >= 2 && result.startsWith('"') && result.endsWith('"')) {
+      try {
+        final decoded = jsonDecode(result);
+        if (decoded is String) return decoded;
+      } on FormatException {
+        // Not JSON after all; the raw string is the answer.
+      }
+    }
+    return result;
+  }
 
-  final iaw.InAppWebViewController _controller;
+  Future<int> _save(Uri saveTo, Iterable<io.Cookie> cookies) async {
+    final collected = <String, io.Cookie>{
+      for (final cookie in cookies) cookie.name: cookie,
+    };
+    if (collected.isEmpty) return 0;
 
-  @override
-  Future<void> loadUrl(Uri url) => _controller.loadUrl(
-        urlRequest: iaw.URLRequest(url: iaw.WebUri(url.toString())),
-      );
-
-  @override
-  Future<void> reload() => _controller.reload();
-
-  @override
-  Future<Uri?> currentUrl() async => _controller.getUrl();
-
-  @override
-  Future<String?> renderedHtml() => _controller.getHtml();
-
-  @override
-  Future<void> adoptUserAgent() => WebViewSession.adoptUserAgent(_controller);
-
-  @override
-  Future<int> syncCookies(Uri saveTo) =>
-      WebViewSession.sync(saveTo, saveTo: saveTo);
+    await HttpService.instance
+        .saveCookies(saveTo, collected.values.toList(growable: false));
+    Log.info(
+      'browser',
+      'Synced ${collected.length} cookies for ${saveTo.host}',
+    );
+    return collected.length;
+  }
 }
 
-/// Engine backed by CEF, used on Linux.
-class CefEngine implements BrowserEngine {
+/// Engine backed by CEF — Windows, macOS and Linux.
+class CefEngine extends _BaseEngine {
   CefEngine(this._controller);
 
   final cef.WebViewController _controller;
@@ -91,7 +97,7 @@ class CefEngine implements BrowserEngine {
   @override
   Future<Uri?> currentUrl() async {
     try {
-      final href = _asString(
+      final href = _BaseEngine.decodeJs(
         await _controller.evaluateJavascript('window.location.href'),
       );
       if (href == null || href.isEmpty) return null;
@@ -103,16 +109,14 @@ class CefEngine implements BrowserEngine {
   }
 
   @override
-  Future<String?> renderedHtml() async {
-    final result = await _controller
-        .evaluateJavascript('document.documentElement.outerHTML');
-    return _asString(result);
-  }
+  Future<String?> renderedHtml() async => _BaseEngine.decodeJs(
+        await _controller.evaluateJavascript('document.documentElement.outerHTML'),
+      );
 
   @override
   Future<void> adoptUserAgent() async {
     try {
-      final ua = _asString(
+      final ua = _BaseEngine.decodeJs(
         await _controller.evaluateJavascript('navigator.userAgent'),
       );
       if (ua != null && ua.isNotEmpty) HttpService.adoptUserAgent(ua);
@@ -130,7 +134,7 @@ class CefEngine implements BrowserEngine {
   /// `cf_clearance` are HttpOnly and invisible to `document.cookie`.
   @override
   Future<int> syncCookies(Uri saveTo) async {
-    final dynamic raw;
+    final Object? raw;
     try {
       // The native visitor never reports back when the store holds nothing for
       // this URL, so this call can hang rather than return empty.
@@ -144,7 +148,7 @@ class CefEngine implements BrowserEngine {
 
     if (raw is! Map) return 0;
 
-    final collected = <String, io.Cookie>{};
+    final cookies = <io.Cookie>[];
     raw.forEach((domain, entries) {
       if (entries is! Map) return;
       entries.forEach((name, value) {
@@ -154,16 +158,11 @@ class CefEngine implements BrowserEngine {
           domain: '$domain',
           fallbackDomain: saveTo.host,
         );
-        if (cookie != null) collected[cookie.name] = cookie;
+        if (cookie != null) cookies.add(cookie);
       });
     });
 
-    if (collected.isEmpty) return 0;
-
-    await HttpService.instance
-        .saveCookies(saveTo, collected.values.toList(growable: false));
-    Log.info('cef', 'Synced ${collected.length} cookies for ${saveTo.host}');
-    return collected.length;
+    return _save(saveTo, cookies);
   }
 
   static io.Cookie? _toCookie(
@@ -184,19 +183,49 @@ class CefEngine implements BrowserEngine {
       return null;
     }
   }
+}
 
-  /// `evaluateJavascript` returns the value as the bridge encoded it, which is
-  /// sometimes a bare string and sometimes a JSON-encoded one.
-  static String? _asString(dynamic result) {
-    if (result is! String) return null;
-    if (result.length >= 2 && result.startsWith('"') && result.endsWith('"')) {
-      try {
-        final decoded = jsonDecode(result);
-        if (decoded is String) return decoded;
-      } on FormatException {
-        // Not JSON after all; the raw string is the answer.
-      }
-    }
-    return result;
+/// Engine backed by the system WebView through `webview_flutter` — Android.
+class SystemWebViewEngine extends _BaseEngine {
+  SystemWebViewEngine(this._controller);
+
+  final wf.WebViewController _controller;
+
+  @override
+  Future<void> loadUrl(Uri url) => _controller.loadRequest(url);
+
+  @override
+  Future<void> reload() => _controller.reload();
+
+  @override
+  Future<Uri?> currentUrl() async {
+    final url = await _controller.currentUrl();
+    return url == null ? null : Uri.tryParse(url);
   }
+
+  @override
+  Future<String?> renderedHtml() async => _BaseEngine.decodeJs(
+        await _controller.runJavaScriptReturningResult(
+          'document.documentElement.outerHTML',
+        ),
+      );
+
+  @override
+  Future<void> adoptUserAgent() async {
+    try {
+      final ua = _BaseEngine.decodeJs(
+        await _controller.runJavaScriptReturningResult('navigator.userAgent'),
+      );
+      if (ua != null && ua.isNotEmpty) HttpService.adoptUserAgent(ua);
+    } catch (e) {
+      Log.warn('webview', 'Could not read the browser user agent', e);
+    }
+  }
+
+  /// Goes through the platform cookie store rather than `document.cookie`,
+  /// which cannot see the HttpOnly session and `cf_clearance` cookies this
+  /// whole handoff exists to obtain.
+  @override
+  Future<int> syncCookies(Uri saveTo) async =>
+      _save(saveTo, await AndroidCookies.forUrl(saveTo));
 }

@@ -1,32 +1,28 @@
-import 'dart:io' show Platform;
-
-import 'package:flutter/foundation.dart';
 import 'package:webview_cef/webview_cef.dart';
 
 import '../../core/log.dart';
 import '../../core/platform_caps.dart';
 
-/// Brings up the Chromium Embedded Framework, which is how Linux gets an
-/// embedded browser at all.
+/// Brings up the Chromium Embedded Framework, the embedded browser on every
+/// desktop platform.
 ///
 /// Flutter's Linux embedder has no platform-view support, so no plugin can put
-/// a native browser widget into the widget tree the way Android and Windows do.
-/// CEF sidesteps that entirely: it runs a full Chromium off-screen and hands
-/// each frame to Flutter as a texture, which composes like any other widget.
+/// a native browser widget into the widget tree there at all. CEF sidesteps
+/// that entirely — it runs a full Chromium off-screen and hands each frame to
+/// Flutter as a texture, which composes like any other widget — and it does so
+/// identically on Windows and macOS, so all three desktops run one engine
+/// instead of three.
 ///
 /// Started once, before any browser widget is built, because `createWebView`
 /// asserts on an uninitialised manager. Failure is not fatal — the browse tab
-/// simply stays hidden and login falls back to driving a real Chrome.
+/// simply stays hidden and login falls back to driving an installed Chrome.
 abstract final class CefHost {
   static bool _started = false;
 
   static bool get started => _started;
 
-  /// Whether this platform uses CEF for its embedded browser.
-  static bool get isCefPlatform => !kIsWeb && Platform.isLinux;
-
   static Future<void> init() async {
-    if (!isCefPlatform || _started) return;
+    if (!PlatformCaps.usesCef || _started) return;
 
     try {
       // No user agent override: CEF presents its own current Chrome UA, which
@@ -37,11 +33,10 @@ abstract final class CefHost {
       PlatformCaps.markCefReady();
       Log.info('cef', 'Embedded browser ready');
     } catch (e) {
-      Log.error(
-        'cef',
-        'Could not start the embedded browser; the browse tab stays hidden',
-        e,
-      );
+      // Carries the actual reason to the Accounts screen. Without this the
+      // user is told only that "the engine did not start", which is not
+      // something they can act on.
+      PlatformCaps.disableEmbeddedWebView('CEF did not start ($e)');
     }
   }
 

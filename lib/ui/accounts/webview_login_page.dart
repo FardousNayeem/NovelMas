@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../core/log.dart';
 import '../../core/platform_caps.dart';
 import '../../sources/novel_source.dart';
-import '../browser/webview_host.dart';
-import '../browser/webview_session.dart';
+import '../browser/browser_engine.dart';
+import '../browser/cef_browser_view.dart';
+import '../browser/system_browser_view.dart';
 
 /// An embedded browser for signing in, and for clearing the Cloudflare
 /// Turnstile checks that wtr-lab's reader endpoint can demand.
 ///
 /// The point of this screen is the cookie handoff. Whatever the user does in
 /// here — password, Google button, CAPTCHA — the result is a set of cookies in
-/// the WebView's own store. Those get copied into the app's Dio cookie jar so
+/// the browser's own store. Those get copied into the app's Dio cookie jar so
 /// the download queue inherits the session.
 ///
 /// The user agent is copied across too. Cloudflare binds `cf_clearance` to the
@@ -39,15 +39,15 @@ class WebViewLoginPage extends StatefulWidget {
 }
 
 class _WebViewLoginPageState extends State<WebViewLoginPage> {
-  InAppWebViewController? _controller;
+  BrowserEngine? _engine;
   double _progress = 0;
   bool _harvesting = false;
-  String _currentUrl = '';
+  Uri? _current;
 
-  String get _initialUrl =>
-      widget.startUrl ?? widget.source.loginPageUrl.toString();
+  Uri get _initialUrl =>
+      Uri.tryParse(widget.startUrl ?? '') ?? widget.source.loginPageUrl;
 
-  /// The WebView outlives a `pop` by a frame or two and keeps delivering
+  /// The browser outlives a `pop` by a frame or two and keeps delivering
   /// progress and load callbacks, so every one of them has to check.
   void _set(VoidCallback change) {
     if (!mounted) return;
@@ -59,7 +59,7 @@ class _WebViewLoginPageState extends State<WebViewLoginPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title ?? 'Sign in to ${widget.source.displayName}'),
-        bottom: _progress < 1
+        bottom: _progress > 0 && _progress < 1
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(2),
                 child: LinearProgressIndicator(value: _progress),
@@ -69,7 +69,7 @@ class _WebViewLoginPageState extends State<WebViewLoginPage> {
           IconButton(
             tooltip: 'Reload',
             icon: const Icon(Icons.refresh),
-            onPressed: () => _controller?.reload(),
+            onPressed: () => _engine?.reload(),
           ),
         ],
       ),
@@ -85,7 +85,7 @@ class _WebViewLoginPageState extends State<WebViewLoginPage> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _currentUrl.isEmpty ? _initialUrl : _currentUrl,
+                      (_current ?? _initialUrl).toString(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall,
@@ -95,36 +95,7 @@ class _WebViewLoginPageState extends State<WebViewLoginPage> {
               ),
             ),
           ),
-          Expanded(
-            child: InAppWebView(
-              // Windows binds a WebView to an environment; the default one
-              // writes beside the executable and takes the process down when
-              // that is read-only.
-              webViewEnvironment: WebViewHost.environment,
-              initialUrlRequest: URLRequest(url: WebUri(_initialUrl)),
-              initialSettings: InAppWebViewSettings(
-                // Turnstile and most login forms need both.
-                javaScriptEnabled: true,
-                thirdPartyCookiesEnabled: true,
-                sharedCookiesEnabled: true,
-                useShouldOverrideUrlLoading: false,
-                transparentBackground: true,
-              ),
-              onWebViewCreated: (controller) => _controller = controller,
-              onProgressChanged: (_, progress) =>
-                  _set(() => _progress = progress / 100),
-              onLoadStop: (controller, url) async {
-                _set(() => _currentUrl = url?.toString() ?? '');
-                await WebViewSession.adoptUserAgent(controller);
-              },
-              onReceivedError: (_, request, error) {
-                Log.warn(
-                  'webview',
-                  'Load failed for ${request.url}: ${error.description}',
-                );
-              },
-            ),
-          ),
+          Expanded(child: _browser()),
         ],
       ),
       bottomNavigationBar: SafeArea(
@@ -158,29 +129,48 @@ class _WebViewLoginPageState extends State<WebViewLoginPage> {
     );
   }
 
-  /// Copies the WebView's cookies into the app's jar.
+  Widget _browser() {
+    if (PlatformCaps.usesCef) {
+      return CefBrowserView(
+        initialUrl: _initialUrl,
+        onEngineReady: (engine) => _engine = engine,
+        onUrlChanged: (url) => _set(() => _current = url),
+        onLoadingChanged: (loading) => _set(() => _progress = loading ? 0.4 : 1),
+      );
+    }
+
+    return SystemBrowserView(
+      initialUrl: _initialUrl,
+      onEngineReady: (engine) => _engine = engine,
+      onUrlChanged: (url) => _set(() => _current = url),
+      onProgress: (value) => _set(() => _progress = value),
+    );
+  }
+
+  /// Copies the browser's cookies into the app's jar.
   ///
-  /// This goes through the native cookie manager rather than
-  /// `document.cookie`, because the session and `cf_clearance` cookies are
-  /// HttpOnly and JavaScript cannot see them.
+  /// This goes through the platform cookie store rather than `document.cookie`,
+  /// because the session and `cf_clearance` cookies are HttpOnly and
+  /// JavaScript cannot see them.
   Future<void> _finish() async {
+    final engine = _engine;
+    if (engine == null) {
+      _report('The browser is still starting. Give it a moment and try again.');
+      return;
+    }
+
     _set(() => _harvesting = true);
     try {
-      final host = widget.source.homeUrl;
-      final landed =
-          Uri.tryParse(_currentUrl.isEmpty ? _initialUrl : _currentUrl) ?? host;
-
       // File everything under the site's own origin: the user may have
       // finished on an identity provider's page, but the queue only ever asks
       // the jar for the novel site.
-      final count = await WebViewSession.sync(landed, saveTo: host);
+      final count = await engine.syncCookies(widget.source.homeUrl);
 
       if (count == 0) {
         _report('No cookies came back from the browser. Try signing in again.');
         return;
       }
 
-      Log.info('webview', 'Imported $count cookies for ${host.host}');
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       Log.error('webview', 'Cookie handoff failed', e);
@@ -200,16 +190,14 @@ class _WebViewLoginPageState extends State<WebViewLoginPage> {
 /// Opens the embedded login and returns true when a session was imported.
 ///
 /// Returns false where there is no embedded browser to open, so the caller can
-/// offer the manual cookie import instead of pushing a screen that would show
-/// a blank page — or, on Windows without the WebView2 Runtime, end the
-/// process.
+/// offer a fallback instead of pushing a screen that would show a blank page.
 Future<bool> showWebViewLogin(
   BuildContext context, {
   required NovelSource source,
   String? startUrl,
   String? title,
 }) async {
-  if (!PlatformCaps.hasInAppWebView) return false;
+  if (!PlatformCaps.hasEmbeddedWebView) return false;
 
   final result = await Navigator.of(context).push<bool>(
     MaterialPageRoute(

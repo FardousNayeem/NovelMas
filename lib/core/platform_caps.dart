@@ -10,67 +10,49 @@ import 'log.dart';
 /// per platform and the UI has to bend around them, so they are named here
 /// rather than sprinkled as `Platform.isX` checks across the widget tree.
 abstract final class PlatformCaps {
-  /// `flutter_inappwebview` ships Android, iOS, macOS and Windows — but not
-  /// Linux.
-  static bool get _inAppWebViewPlatform =>
-      !kIsWeb &&
-      (Platform.isAndroid ||
-          Platform.isIOS ||
-          Platform.isMacOS ||
-          Platform.isWindows);
-
-  /// Cleared at boot when the plugin exists but the engine behind it does not.
+  /// Desktop embeds Chromium directly, through CEF.
   ///
-  /// Windows is the case that matters: the plugin is only a wrapper around the
-  /// WebView2 Runtime, which ships with Windows 11 but is frequently absent on
-  /// Windows 10. Creating a WebView without it takes the whole process down
-  /// rather than throwing, so it has to be checked once, up front, and the UI
-  /// has to be able to fall back.
-  static bool _webViewRuntimeUsable = true;
+  /// `webview_flutter` has no desktop implementation, and Flutter's Linux
+  /// embedder has no platform-view support at all, so an off-screen Chromium
+  /// painted into a Flutter texture is the only thing that works across all
+  /// three desktops — and it works the same way on each, which is worth more
+  /// than the binary size it costs.
+  static bool get usesCef =>
+      !kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS);
+
+  /// Mobile uses the system WebView through `webview_flutter`.
+  ///
+  /// Android only, deliberately. The handoff that makes the browse tab useful
+  /// needs to read HttpOnly cookies, and the only route to those is a native
+  /// call — `MainActivity`'s channel on Android, and nothing on iOS, which this
+  /// project does not build for. Claiming iOS here would show a browse tab that
+  /// signs in and then silently hands over no session at all.
+  static bool get usesSystemWebView => !kIsWeb && Platform.isAndroid;
+
+  /// Set at boot once CEF has started. Nothing may build a browser before it.
+  static bool _cefReady = false;
+
+  static void markCefReady() => _cefReady = true;
 
   static String? _webViewUnavailableBecause;
+
+  /// Whether the app can embed a browser.
+  static bool get hasEmbeddedWebView =>
+      usesSystemWebView || (usesCef && _cefReady);
 
   /// Why there is no embedded browser, in words for the user. Null when there
   /// is one.
   ///
   /// Hiding the browse tab without explaining it reads as a broken build: the
-  /// tab is simply absent and nothing can be clicked. Both reasons are named
-  /// here so the Accounts screen can say which one applies.
+  /// tab is simply absent and nothing can be clicked.
   static String? get embeddedWebViewProblem {
     if (hasEmbeddedWebView) return null;
-    final runtime = _webViewUnavailableBecause;
-    if (runtime != null) return runtime;
-    if (!kIsWeb && Platform.isLinux) {
-      return 'the embedded browser engine did not start.';
-    }
-    return null;
+    return _webViewUnavailableBecause ??
+        'the embedded browser engine did not start.';
   }
-
-  /// Set at boot when the CEF engine came up. Linux's only embedded browser.
-  static bool _cefReady = false;
-
-  static void markCefReady() => _cefReady = true;
-
-  /// Whether `flutter_inappwebview` specifically is usable.
-  ///
-  /// Distinct from [hasEmbeddedWebView] because the two engines are not
-  /// interchangeable: anything that constructs an `InAppWebView`, a
-  /// `CookieManager` or a `HeadlessInAppWebView` needs *this*, and asking the
-  /// broader question would hand it a Linux build that has no such classes.
-  static bool get hasInAppWebView =>
-      _inAppWebViewPlatform && _webViewRuntimeUsable;
-
-  /// Whether the app can embed a browser at all, by whichever engine.
-  ///
-  /// Android, iOS, macOS and Windows use the system WebView through
-  /// `flutter_inappwebview`; Linux uses CEF, which renders Chromium off-screen
-  /// into a Flutter texture because the Linux embedder has no platform views.
-  static bool get hasEmbeddedWebView => hasInAppWebView || _cefReady;
 
   /// Called at boot when the embedded browser cannot be brought up.
   static void disableEmbeddedWebView(String reason) {
-    if (!_webViewRuntimeUsable) return;
-    _webViewRuntimeUsable = false;
     _webViewUnavailableBecause = reason;
     Log.warn('webview', 'Embedded browser unavailable — $reason');
   }

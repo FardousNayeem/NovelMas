@@ -9,11 +9,11 @@ import '../../sources/novel_source.dart';
 
 /// Manual session import, for platforms with no embedded WebView.
 ///
-/// Linux is the case that matters: `flutter_inappwebview` has no Linux
-/// implementation, and the WebKitGTK-based alternatives expose no way to read
-/// HttpOnly cookies — which is exactly where the session and `cf_clearance`
-/// live. Rather than ship a login screen that silently fails there, the user
-/// signs in with their own browser and pastes the cookie header across.
+/// The last resort, reached when neither the embedded browser nor a Chrome to
+/// drive is available. Rather than ship a login screen that silently fails, the
+/// user signs in with their own browser and pastes the cookie header across —
+/// which works everywhere, because it asks nothing of the app but a text
+/// field.
 class CookieImportDialog extends StatefulWidget {
   const CookieImportDialog({super.key, required this.source});
 

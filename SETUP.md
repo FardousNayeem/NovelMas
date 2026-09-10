@@ -18,10 +18,43 @@ dart run build_runner build     # drift code generation
 it:
 
 - `pdfrx: ">=2.4.8 <2.5.0"` — 2.5.0+ requires Flutter ≥3.47.
-- `flutter: ">=3.44.0"` — `webview_cef` needs ≥3.27, drift and pdfrx set the
-  rest.
+- `flutter: ">=3.44.0"` — `webview_cef` needs ≥3.27 and `webview_flutter`
+  ≥3.27; drift and pdfrx set the rest.
 
 ---
+
+---
+
+## The embedded browser
+
+Two engines, split by what each platform can host:
+
+| | Engine |
+|---|---|
+| Windows, macOS, Linux | CEF (`webview_cef`) |
+| Android | system WebView (`webview_flutter`) |
+
+### The first desktop build downloads CEF
+
+Identical on Windows, macOS and Linux. The official CEF distribution is fetched
+and `libcef_dll_wrapper` is compiled from source:
+
+- **~330 MB downloaded**, extracting to **~3.1 GB** under
+  `~/.pub-cache/hosted/pub.dev/webview_cef-0.6.2/third/cef`.
+- Expect the first build to take several minutes. Later builds reuse it and run
+  at normal speed.
+
+Budget the disk space before you start; a failure part-way through leaves a
+partial extract, easiest fixed by deleting `third/cef` and rebuilding.
+
+### It stays resident once opened
+
+Opening the Browse tab starts a real Chromium, and the tab is deliberately kept
+alive when you switch away — otherwise every return would tear the browser down,
+respawn it over several seconds and drop you back on the home page having lost
+your place. So expect a handful of extra processes and a few hundred MB of RSS
+from the moment Browse is first opened, and none of it before that: tabs you
+have never visited are not built.
 
 ## Linux
 
@@ -40,20 +73,6 @@ Two of those are easy to miss and fail in confusing ways:
 - **`libsecret` + a running keyring daemon** — without them every keychain call
   throws. The app detects this, keeps working, and says on the Accounts screen
   that passwords will not be remembered.
-
-### The first build downloads CEF
-
-The embedded browser on Linux is Chromium Embedded Framework. On the first
-build the official CEF distribution is fetched and `libcef_dll_wrapper` is
-compiled from source:
-
-- **~330 MB downloaded**, extracting to **~3.1 GB** under
-  `~/.pub-cache/hosted/pub.dev/webview_cef-0.6.2/third/cef`.
-- Expect the first `flutter build linux` to take several minutes. Later builds
-  reuse it and are normal speed.
-
-Budget the disk space before you start; a failure part-way through leaves a
-partial extract that is easiest to fix by deleting `third/cef` and rebuilding.
 
 ### Chrome is still used, separately
 
@@ -86,32 +105,67 @@ Dart `initialize()`, so it cannot be redirected from app code today.
 
 ## Windows
 
-The embedded browser is Microsoft's **WebView2 Runtime**. It ships with Windows
-11 but not dependably with Windows 10.
+The embedded browser is CEF, the same engine the other desktops use — there is
+no WebView2 Runtime to install and no `flutter_inappwebview` in the tree.
 
-The app checks for it at startup and creates its own `WebViewEnvironment`
-pointed at the per-user support directory. That second part is not optional:
-WebView2 otherwise writes its profile to `<exe folder>\WebView2` and **takes the
-whole process down** — not an exception, the process — when that folder is
-read-only, which is the normal case for anything installed under Program Files.
+The first build downloads CEF — see **The embedded browser** above. You need a
+**C++20** toolchain; CEF 149 requires it. Recent MSVC is fine, and `webview_cef`
+sets the standard on its own target rather than inheriting the app's, so the
+runner's `cxx_std_17` does not interfere.
 
-If the runtime is missing the browse tab disappears, sign-in falls back to
-driving an installed Chrome (or a manual cookie paste), and the Accounts screen
-says why. To get the browse tab, install the runtime from
-<https://microsoft.com/edge/webview2>.
+Two hooks are already wired into `windows/runner/main.cpp` and must stay where
+they are:
 
-Also needed on a machine without the Flutter dev environment: the current
-**Microsoft Visual C++ 2015-2022 Redistributable (x64)**.
+- `initCEFProcesses(instance)` is the **first statement** in `wWinMain`, and
+  returns immediately when its result is non-negative. Chromium re-executes
+  this same binary for its renderer, GPU and utility processes; if anything runs
+  before this, those sub-processes start doing Flutter's startup work instead of
+  Chromium's.
+- `handleWndProcForCEF(...)` sits in the message loop after `DispatchMessage`,
+  which is what routes keyboard input and IME composition into the browser.
+
+A machine without the Flutter dev environment also needs the current **Microsoft
+Visual C++ 2015-2022 Redistributable (x64)**.
+
+---
+
+## macOS
+
+CEF here too, but macOS uses CocoaPods and Flutter generates `macos/Podfile` on
+the first build, so one hook has to be added by hand afterwards. Without it the
+plugin still works but falls back to single-process Chromium, which is an
+unsupported mode. Add to the existing `post_install` block:
+
+```ruby
+require File.expand_path(
+  'Flutter/ephemeral/.symlinks/plugins/webview_cef/macos/embed_cef_helpers.rb', __dir__)
+WebviewCEF.install_helper_phase(installer)
+```
+
+The deployment target must be **12.0 or newer** — set it in `macos/Podfile`
+(`platform :osx, '12.0'`) and on the Runner target — because CEF 149's framework
+is built for it. `cmake` and `ninja` must be on `PATH` to build the wrapper.
+
+macOS is unverified on hardware.
 
 ---
 
 ## Android
 
-Nothing unusual. The one constraint worth knowing is that a `dataSync`
-foreground service on Android 15 is capped at six hours per 24 and cannot be
-started from a boot receiver — which is why download progress is checkpointed
-after every chapter and jobs resume on next launch rather than running
-unattended.
+The embedded browser is the system WebView via `webview_flutter`, so there is
+nothing to download and no native toolchain beyond the usual Android one.
+
+The app adds exactly one piece of native code: a method channel in
+`MainActivity.kt` exposing `CookieManager.getCookie(url)`. `webview_flutter` can
+set cookies but not read them, and the session token and `cf_clearance` are
+HttpOnly so the page cannot see them either — that call is the only way to carry
+a sign-in from the browse tab into the download queue. If you touch
+`MainActivity`, keep it.
+
+The other constraint worth knowing is that a `dataSync` foreground service on
+Android 15 is capped at six hours per 24 and cannot be started from a boot
+receiver — which is why download progress is checkpointed after every chapter
+and jobs resume on next launch rather than running unattended.
 
 ---
 
@@ -124,11 +178,16 @@ flutter build linux --release
 
 The built binary is at `build/linux/x64/release/bundle/novelmas`.
 
+Closing the window is not instantaneous, deliberately: the app finishes the
+chapter currently being written, stops the queue, shuts the browser down and
+closes the database before exiting. Killing the process instead costs at most
+the one chapter in flight — everything before it is already checkpointed.
+
 ## Tests
 
 ```bash
 flutter analyze                 # expected: No issues found
-flutter test                    # 117 tests, 3 skipped
+flutter test                    # 122 tests, 3 skipped
 ```
 
 The three skipped tests hit the live sites and are opt-in:
@@ -146,7 +205,7 @@ Be aware those make real, rate-limited requests to Royal Road and wtr-lab.
 | What | Where |
 |---|---|
 | Generated PDFs | `<documents>/library/<Novel Name>/` |
-| Database, cookie jar, WebView profile | `<app support>/` |
+| Database, cookie jar, browser profile | `<app support>/` |
 | Activity log | in-app: **Settings → Activity log** |
 
 The activity log is the first place to look when something misbehaves. It is

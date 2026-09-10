@@ -1,7 +1,4 @@
-import 'dart:collection';
-
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:get/get.dart';
 
 import '../../app_services.dart';
@@ -15,8 +12,7 @@ import '../library/download_range_sheet.dart';
 import '../theme/tokens.dart';
 import 'browser_engine.dart';
 import 'cef_browser_view.dart';
-import 'dark_web.dart';
-import 'webview_host.dart';
+import 'system_browser_view.dart';
 
 /// Browse the novel sites in-app, then grab what you are looking at.
 ///
@@ -35,9 +31,9 @@ class BrowserPage extends StatefulWidget {
 }
 
 class _BrowserPageState extends State<BrowserPage> {
-  /// Whichever engine is embedded here — `flutter_inappwebview` on Android,
-  /// iOS, macOS and Windows; CEF on Linux. Everything below this line is
-  /// written once against the abstraction.
+  /// Whichever engine is embedded here — CEF on desktop, the system WebView
+  /// on Android. Everything below this line is written once against the
+  /// abstraction.
   BrowserEngine? _engine;
 
   final _urlBar = TextEditingController();
@@ -128,47 +124,22 @@ class _BrowserPageState extends State<BrowserPage> {
 
   /// The browse surface itself, one widget per engine.
   Widget _browser(Uri home) {
-    if (PlatformCaps.hasInAppWebView) {
-      return InAppWebView(
-        // Windows binds a WebView to an environment; the default one writes
-        // beside the executable and takes the process down when that is
-        // read-only.
-        webViewEnvironment: WebViewHost.environment,
-        initialUrlRequest: URLRequest(url: WebUri(home.toString())),
-        initialSettings: InAppWebViewSettings(
-          javaScriptEnabled: true,
-          thirdPartyCookiesEnabled: true,
-          sharedCookiesEnabled: true,
-          supportZoom: true,
-          // Android's engine-level answer to the same question: report the
-          // app's dark theme to the page, and darken only where the site has
-          // opted in. The successor to the deprecated `forceDark`, which
-          // inverted everything and mangled sites with no dark design.
-          algorithmicDarkeningAllowed: true,
-        ),
-        initialUserScripts: UnmodifiableListView([
-          UserScript(
-            source: DarkWeb.script,
-            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-          ),
-        ]),
-        onWebViewCreated: (c) => _engine = InAppWebViewEngine(c),
-        onProgressChanged: (_, p) => _set(() => _progress = p / 100),
-        onLoadStop: (_, url) async {
-          await _engine?.adoptUserAgent();
-          _onUrlChanged(url);
-        },
-        onUpdateVisitedHistory: (_, url, _) => _onUrlChanged(url),
+    if (PlatformCaps.usesCef) {
+      return CefBrowserView(
+        initialUrl: home,
+        onEngineReady: (engine) => _engine = engine,
+        onUrlChanged: _onUrlChanged,
+        // CEF reports start and end rather than a percentage, so the bar is
+        // indeterminate-ish: full or hidden.
+        onLoadingChanged: (loading) => _set(() => _progress = loading ? 0.4 : 1),
       );
     }
 
-    return CefBrowserView(
+    return SystemBrowserView(
       initialUrl: home,
       onEngineReady: (engine) => _engine = engine,
       onUrlChanged: _onUrlChanged,
-      // CEF reports start and end rather than a percentage, so the bar is
-      // indeterminate-ish: full or hidden.
-      onLoadingChanged: (loading) => _set(() => _progress = loading ? 0.4 : 1),
+      onProgress: (value) => _set(() => _progress = value),
     );
   }
 
