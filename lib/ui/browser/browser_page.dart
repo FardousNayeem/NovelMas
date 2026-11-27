@@ -74,6 +74,11 @@ class _BrowserPageState extends State<BrowserPage> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
+        leading: IconButton(
+          tooltip: 'Reload page',
+          onPressed: () => _engine?.reload(),
+          icon: const Icon(Icons.refresh),
+        ),
         title: _UrlBar(
           controller: _urlBar,
           onSubmit: _go,
