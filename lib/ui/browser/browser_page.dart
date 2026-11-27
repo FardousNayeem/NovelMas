@@ -10,6 +10,7 @@ import '../../sources/source_registry.dart';
 import '../controllers/library_controller.dart';
 import '../library/download_range_sheet.dart';
 import '../theme/tokens.dart';
+import 'adblock_shield.dart';
 import 'browser_engine.dart';
 import 'cef_browser_view.dart';
 import 'system_browser_view.dart';
@@ -76,6 +77,7 @@ class _BrowserPageState extends State<BrowserPage> {
           controller: _urlBar,
           onSubmit: _go,
         ),
+        actions: [AdblockShieldButton(host: _current?.host ?? '')],
         bottom: _progress > 0 && _progress < 1
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(2),
@@ -90,10 +92,12 @@ class _BrowserPageState extends State<BrowserPage> {
             onPick: (source) => _go(source.homeUrl.toString()),
           ),
           Expanded(
-            child: ValueListenableBuilder<bool>(
-              valueListenable:
-                  AppServices.instance.settings.darkenSitesChanged,
-              builder: (context, _, _) => _browser(home),
+            child: ListenableBuilder(
+              listenable: Listenable.merge([
+                AppServices.instance.settings.darkenSitesChanged,
+                AppServices.instance.adblock,
+              ]),
+              builder: (context, _) => _browser(home),
             ),
           ),
         ],
@@ -155,7 +159,10 @@ class _BrowserPageState extends State<BrowserPage> {
     );
   }
 
-  int get _viewKey => AppServices.instance.settings.darkenSites.hashCode;
+  int get _viewKey => Object.hash(
+        AppServices.instance.adblock.version,
+        AppServices.instance.settings.darkenSites,
+      );
 
   void _onUrlChanged(Uri? url) {
     if (url == null) return;

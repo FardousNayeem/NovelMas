@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../app_services.dart';
 import '../../core/log.dart';
 import '../../data/repos/settings_repo.dart';
+import '../browser/adblock_shield.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -187,6 +188,9 @@ class _SettingsPageState extends State<SettingsPage> {
               setState(() {});
             },
           ),
+          const Divider(),
+          _header(theme, 'Ad blocker'),
+          const AdblockSettings(),
           const Divider(),
           _header(theme, 'Diagnostics'),
           ListTile(

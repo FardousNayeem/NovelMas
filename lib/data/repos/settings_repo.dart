@@ -17,6 +17,7 @@ class SettingsRepo {
   static const _keyMaxAttempts = 'download.maxAttempts';
   static const _keyThemeMode = 'ui.themeMode';
   static const _keyReaderTheme = 'reader.theme';
+  static const _keyAdblock = 'browser.adblock';
   static const _keyDarkenSites = 'browser.darkenSites';
 
   /// Three seconds of idle time between one chapter finishing and the next
@@ -93,6 +94,11 @@ class SettingsRepo {
   /// wanting an inverted page.
   String get readerTheme => _cache[_keyReaderTheme] ?? 'night';
   Future<void> setReaderTheme(String value) => _put(_keyReaderTheme, value);
+
+  /// Ad blocker state (on or off, lists, paused sites, counts) as JSON,
+  /// owned by `AdblockService`.
+  String? get adblockState => _cache[_keyAdblock];
+  Future<void> setAdblockState(String json) => _put(_keyAdblock, json);
 
   /// Darken sites that have no dark theme of their own. On by default: the
   /// app is dark, so a white page in the browser tab is the exception.

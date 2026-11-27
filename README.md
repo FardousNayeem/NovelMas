@@ -205,18 +205,33 @@ The app itself is dark by default on every platform — it is a reading tool, an
 a light chrome wrapped around a dark page is the worst of both. `system` and
 `light` are still there in Settings.
 
-Browsed pages are *asked* to go dark rather than forced. Forcing it — inverting
-colours, or Chromium's algorithmic darkening — ruins sites that were never
-designed for it: cover art goes negative and brand colours turn to mud. So the
-browse tab states a preference the two ways a page can hear one: `color-scheme:
-dark` on the root, and `matchMedia('(prefers-color-scheme: dark)')` answering
-true. Sites with a dark theme switch to it; sites without one render exactly as
-they always did, which is the intended outcome rather than a shortfall.
+Browsed pages are asked to go dark first. The browse tab states the preference
+the two ways a page can hear one: `color-scheme: dark` on the root, and
+`matchMedia('(prefers-color-scheme: dark)')` answering true. Sites with a dark
+theme switch to it.
 
-The one gap is a site that themes purely through the CSS media query and never
-asks in JavaScript: only the engine can change that, so such a page stays light.
-Android additionally gets the engine-level answer through
-`algorithmicDarkeningAllowed`.
+If the page still renders light after that, the browse tab inverts it with a
+CSS filter and inverts images, video and canvases back, so photos and cover art
+keep their real colours. Turn this off in Settings, under "Darken sites without
+a dark theme", to see light-only sites as they are.
+
+## Ad blocking
+
+The browse tab blocks ads and trackers with
+[adblock_plugin_flutter](https://github.com/FardousNayeem/adblock_plugin_flutter),
+which reads EasyList and uBlock Origin filter lists. Navigations and pop-ups to
+ad hosts are refused, and a page script handles network, cosmetic and
+scriptlet rules. A built-in host list works from the first launch. The full
+lists download in the background and refresh every few days.
+
+The shield in the browse tab shows how much was blocked on the current page and
+can pause blocking for a site that breaks. Settings has the on switch, the
+filter lists, "Update lists now" and the paused sites. Blocker state is kept in
+the app settings table.
+
+For local work on the package, `pubspec_overrides.yaml` (git-ignored) points
+the dependency at `../../Local/adblock_plugin_flutter`. Without that file the
+git dependency is used.
 
 ## Fonts
 

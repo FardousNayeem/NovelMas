@@ -1,3 +1,4 @@
+import 'package:adblock_plugin_flutter/adblock_plugin_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart' as wf;
 
@@ -34,20 +35,45 @@ class SystemBrowserView extends StatefulWidget {
 class _SystemBrowserViewState extends State<SystemBrowserView> {
   late final wf.WebViewController _controller;
 
+  /// The page the user is on, so the blocker can tell a third-party frame
+  /// or pop-up from the site itself.
+  String? _pageUrl;
+
+  AdblockService get _adblock => AppServices.instance.adblock;
+
   @override
   void initState() {
     super.initState();
 
     _controller = wf.WebViewController()
       ..setJavaScriptMode(wf.JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel(
+        _adblock.channelName,
+        onMessageReceived: (m) =>
+            _adblock.reportPageCount(int.tryParse(m.message) ?? 0),
+      )
       ..setNavigationDelegate(
         wf.NavigationDelegate(
+          onNavigationRequest: (request) {
+            final block = _adblock.shouldBlock(
+              request.url,
+              isMainFrame: request.isMainFrame,
+              pageUrl: _pageUrl,
+            );
+            if (!block) return wf.NavigationDecision.navigate;
+            _adblock.countNavigationBlocked();
+            return wf.NavigationDecision.prevent;
+          },
           onProgress: (progress) {
             if (mounted) widget.onProgress(progress / 100);
           },
           onPageStarted: (url) {
             if (!mounted) return;
+            final sameSite = _sameSite(_pageUrl, url);
+            _pageUrl = url;
+            _adblock.newPage(keepNavigations: sameSite);
             widget.onUrlChanged(Uri.tryParse(url));
+            _applyAdblock(url);
             // As early as this engine allows. There is no document-start user
             // script here, so a site that themes before first paint may flash
             // light before settling.
@@ -64,6 +90,8 @@ class _SystemBrowserViewState extends State<SystemBrowserView> {
             widget.onUrlChanged(Uri.tryParse(url));
             // Again, in case a framework replaced the document in between.
             await _applyDarkPreference();
+            // The script skips itself if onPageStarted already ran it.
+            await _applyAdblock(url);
             // Cloudflare binds cf_clearance to the user agent that solved the
             // challenge, so the headless fetcher has to present the same one.
             await SystemWebViewEngine(_controller).adoptUserAgent();
@@ -87,6 +115,23 @@ class _SystemBrowserViewState extends State<SystemBrowserView> {
       // A theming preference is never worth failing a page load over.
       Log.warn('webview', 'Could not apply the dark preference', e);
     }
+  }
+
+  Future<void> _applyAdblock(String url) async {
+    final script = _adblock.wrappedScriptFor(Uri.tryParse(url)?.host ?? '');
+    if (script == null) return;
+    try {
+      await _controller.runJavaScript(script);
+    } catch (e) {
+      Log.warn('webview', 'Could not run the ad blocker script', e);
+    }
+  }
+
+  static bool _sameSite(String? a, String b) {
+    final hostA = a == null ? null : Uri.tryParse(a)?.host;
+    final hostB = Uri.tryParse(b)?.host;
+    if (hostA == null || hostB == null) return false;
+    return siteOf(hostA) == siteOf(hostB);
   }
 
   @override

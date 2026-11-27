@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:adblock_plugin_flutter/adblock_plugin_flutter.dart';
+
 import 'core/app_paths.dart';
 import 'core/log.dart';
 import 'data/db/app_database.dart';
@@ -5,6 +9,7 @@ import 'data/repos/account_repo.dart';
 import 'data/repos/job_repo.dart';
 import 'data/repos/library_repo.dart';
 import 'data/repos/settings_repo.dart';
+import 'net/settings_adblock_store.dart';
 import 'net/http_service.dart';
 import 'queue/download_manager.dart';
 import 'queue/foreground_keepalive.dart';
@@ -27,6 +32,7 @@ class AppServices {
     required this.volumes,
     required this.queue,
     required this.keepAlive,
+    required this.adblock,
   });
 
   final AppDatabase db;
@@ -39,6 +45,7 @@ class AppServices {
   final VolumeService volumes;
   final DownloadManager queue;
   final ForegroundKeepAlive keepAlive;
+  final AdblockService adblock;
 
   static AppServices? _instance;
   static AppServices get instance {
@@ -79,6 +86,16 @@ class AppServices {
 
     final keepAlive = ForegroundKeepAlive(queue)..init();
 
+    // Ad blocking in the browse tab. The built-in host list works at once,
+    // the full filter lists arrive in the background.
+    final adblock = AdblockService(
+      AppPaths.instance.support.path,
+      store: SettingsAdblockStore(settings),
+      channelName: 'NovelMasAdblock',
+    );
+    await adblock.load();
+    unawaited(adblock.updateLists());
+
     // The desktop embedded browser, up before the shell builds: whether the
     // browse tab exists at all depends on whether this succeeded.
     await CefHost.init();
@@ -106,6 +123,7 @@ class AppServices {
       volumes: volumes,
       queue: queue,
       keepAlive: keepAlive,
+      adblock: adblock,
     );
   }
 

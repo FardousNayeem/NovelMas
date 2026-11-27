@@ -14,6 +14,11 @@ dependencies:
   # State / DI / routing
   get: ^4.7.2
 
+  # Ad blocking in the browse tab
+  adblock_plugin_flutter:
+    git:
+      url: https://github.com/FardousNayeem/adblock_plugin_flutter.git
+
   # Networking
   dio: ^5.11.1
   cookie_jar: ^4.0.9

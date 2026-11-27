@@ -1,3 +1,4 @@
+import 'package:adblock_plugin_flutter/adblock_plugin_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_cef/webview_cef.dart' as cef;
 
@@ -35,6 +36,28 @@ class _CefBrowserViewState extends State<CefBrowserView> {
   CefEngine? _engine;
   String? _error;
 
+  AdblockService get _adblock => AppServices.instance.adblock;
+
+  /// Host of the page last loaded, for the site-specific blocker rules.
+  String _host = '';
+
+  /// The page script reports counts on `window[channel].postMessage`, but
+  /// webview_cef binds a channel as a bare function and only on the page
+  /// that was open when it was registered. This gives every document an
+  /// object with `postMessage` that forwards to CEF, and ignores the plugin
+  /// overwriting it.
+  String get _channelShim {
+    final name = _adblock.channelName;
+    return '''
+try {
+  if (typeof external !== 'undefined' && external.JavaScriptChannel) {
+    const ch = { postMessage: (m) => external.JavaScriptChannel('$name', String(m)) };
+    Object.defineProperty(globalThis, '$name', { get: () => ch, set: () => {} });
+  }
+} catch (e) {}
+''';
+  }
+
   /// Sequences overlapping URL queries; only the newest answer counts.
   int _urlToken = 0;
 
@@ -50,11 +73,7 @@ class _CefBrowserViewState extends State<CefBrowserView> {
     );
     final controller = cef.WebviewManager().createWebView(
       loading: const Center(child: CircularProgressIndicator()),
-      // Stated before the site's own scripts run, and again once the document
-      // is up in case a framework replaced the root element in between.
-      injectUserScripts: cef.InjectUserScripts()
-        ..add(cef.UserScript(dark, cef.ScriptInjectTime.LOAD_START))
-        ..add(cef.UserScript(dark, cef.ScriptInjectTime.LOAD_END)),
+      injectUserScripts: _userScripts(dark),
     );
 
     controller.setWebviewListener(
@@ -64,12 +83,18 @@ class _CefBrowserViewState extends State<CefBrowserView> {
         // question to the main frame.
         onUrlChanged: (_) => _reportMainFrameUrl(),
         onLoadStart: (_, _) {
-          if (mounted) widget.onLoadingChanged(true);
+          if (!mounted) return;
+          _adblock.newPage();
+          widget.onLoadingChanged(true);
         },
         onLoadEnd: (engineController, _) async {
           if (!mounted) return;
           widget.onLoadingChanged(false);
           await _reportMainFrameUrl();
+          // Site-specific rules, now that the host is known. The generic ones
+          // already ran at load start.
+          final script = _adblock.wrappedScriptFor(_host);
+          if (script != null) await engineController.executeJavaScript(script);
           // Cloudflare binds cf_clearance to the user agent that solved the
           // challenge, so the headless fetcher has to present the same one.
           await CefEngine(engineController).adoptUserAgent();
@@ -88,6 +113,20 @@ class _CefBrowserViewState extends State<CefBrowserView> {
     if (!mounted) {
       await controller.dispose();
       return;
+    }
+
+    try {
+      await controller.setJavaScriptChannels({
+        cef.JavascriptChannel(
+          name: _adblock.channelName,
+          onMessageReceived: (m) => _adblock.reportPageCount(
+            int.tryParse(m.message.replaceAll('"', '')) ?? 0,
+          ),
+        ),
+      });
+    } catch (e) {
+      // Counts only. Blocking works without them.
+      Log.warn('cef', 'Could not register the ad blocker channel', e);
     }
 
     final engine = CefEngine(controller);
@@ -111,7 +150,23 @@ class _CefBrowserViewState extends State<CefBrowserView> {
     final token = ++_urlToken;
     final url = await engine.currentUrl();
     if (!mounted || token != _urlToken || url == null) return;
+    _host = url.host;
     widget.onUrlChanged(url);
+  }
+
+  /// Stated before the site's own scripts run, and again once the document
+  /// is up in case a framework replaced the root element in between. The
+  /// blocker's generic rules go in at load start too.
+  cef.InjectUserScripts _userScripts(String dark) {
+    final scripts = cef.InjectUserScripts()
+      ..add(cef.UserScript(dark, cef.ScriptInjectTime.LOAD_START));
+    final generic = _adblock.wrappedScriptFor('');
+    if (generic != null) {
+      scripts
+        ..add(cef.UserScript(_channelShim, cef.ScriptInjectTime.LOAD_START))
+        ..add(cef.UserScript(generic, cef.ScriptInjectTime.LOAD_START));
+    }
+    return scripts..add(cef.UserScript(dark, cef.ScriptInjectTime.LOAD_END));
   }
 
   @override
