@@ -175,6 +175,18 @@ class _SettingsPageState extends State<SettingsPage> {
               },
             ),
           ),
+          SwitchListTile(
+            value: _settings.darkenSites,
+            title: const Text('Darken sites without a dark theme'),
+            subtitle: const Text(
+              'Sites with their own dark theme use it. Light-only pages in '
+              'the browser are inverted, with images and video left as they are.',
+            ),
+            onChanged: (v) async {
+              await _settings.setDarkenSites(v);
+              setState(() {});
+            },
+          ),
           const Divider(),
           _header(theme, 'Diagnostics'),
           ListTile(

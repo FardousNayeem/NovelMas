@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:webview_cef/webview_cef.dart' as cef;
 
+import '../../app_services.dart';
 import '../../core/log.dart';
 import 'browser_engine.dart';
 import 'dark_web.dart';
@@ -44,13 +45,16 @@ class _CefBrowserViewState extends State<CefBrowserView> {
   }
 
   Future<void> _start() async {
+    final dark = DarkWeb.script(
+      darken: AppServices.instance.settings.darkenSites,
+    );
     final controller = cef.WebviewManager().createWebView(
       loading: const Center(child: CircularProgressIndicator()),
       // Stated before the site's own scripts run, and again once the document
       // is up in case a framework replaced the root element in between.
       injectUserScripts: cef.InjectUserScripts()
-        ..add(cef.UserScript(DarkWeb.script, cef.ScriptInjectTime.LOAD_START))
-        ..add(cef.UserScript(DarkWeb.script, cef.ScriptInjectTime.LOAD_END)),
+        ..add(cef.UserScript(dark, cef.ScriptInjectTime.LOAD_START))
+        ..add(cef.UserScript(dark, cef.ScriptInjectTime.LOAD_END)),
     );
 
     controller.setWebviewListener(

@@ -89,7 +89,13 @@ class _BrowserPageState extends State<BrowserPage> {
             sources: _sources.dedicated,
             onPick: (source) => _go(source.homeUrl.toString()),
           ),
-          Expanded(child: _browser(home)),
+          Expanded(
+            child: ValueListenableBuilder<bool>(
+              valueListenable:
+                  AppServices.instance.settings.darkenSitesChanged,
+              builder: (context, _, _) => _browser(home),
+            ),
+          ),
         ],
       ),
       floatingActionButton: _match == null
@@ -124,9 +130,14 @@ class _BrowserPageState extends State<BrowserPage> {
 
   /// The browse surface itself, one widget per engine.
   Widget _browser(Uri home) {
+    // Page scripts are fixed when a view is created, so a settings change
+    // rebuilds the view on the page the user was already on.
+    final key = ValueKey(_viewKey);
+    final start = _current ?? home;
     if (PlatformCaps.usesCef) {
       return CefBrowserView(
-        initialUrl: home,
+        key: key,
+        initialUrl: start,
         onEngineReady: (engine) => _engine = engine,
         onUrlChanged: _onUrlChanged,
         // CEF reports start and end rather than a percentage, so the bar is
@@ -136,12 +147,15 @@ class _BrowserPageState extends State<BrowserPage> {
     }
 
     return SystemBrowserView(
-      initialUrl: home,
+      key: key,
+      initialUrl: start,
       onEngineReady: (engine) => _engine = engine,
       onUrlChanged: _onUrlChanged,
       onProgress: (value) => _set(() => _progress = value),
     );
   }
+
+  int get _viewKey => AppServices.instance.settings.darkenSites.hashCode;
 
   void _onUrlChanged(Uri? url) {
     if (url == null) return;

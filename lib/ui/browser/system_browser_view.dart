@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart' as wf;
 
+import '../../app_services.dart';
 import '../../core/log.dart';
 import 'browser_engine.dart';
 import 'dark_web.dart';
@@ -79,7 +80,9 @@ class _SystemBrowserViewState extends State<SystemBrowserView> {
 
   Future<void> _applyDarkPreference() async {
     try {
-      await _controller.runJavaScript(DarkWeb.script);
+      await _controller.runJavaScript(
+        DarkWeb.script(darken: AppServices.instance.settings.darkenSites),
+      );
     } catch (e) {
       // A theming preference is never worth failing a page load over.
       Log.warn('webview', 'Could not apply the dark preference', e);

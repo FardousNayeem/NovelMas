@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../db/app_database.dart';
 
 /// App-wide preferences, kept in the database so they survive alongside the
@@ -15,6 +17,7 @@ class SettingsRepo {
   static const _keyMaxAttempts = 'download.maxAttempts';
   static const _keyThemeMode = 'ui.themeMode';
   static const _keyReaderTheme = 'reader.theme';
+  static const _keyDarkenSites = 'browser.darkenSites';
 
   /// Three seconds of idle time between one chapter finishing and the next
   /// request going out. Both sites sit behind Cloudflare and a tight loop is
@@ -90,4 +93,16 @@ class SettingsRepo {
   /// wanting an inverted page.
   String get readerTheme => _cache[_keyReaderTheme] ?? 'night';
   Future<void> setReaderTheme(String value) => _put(_keyReaderTheme, value);
+
+  /// Darken sites that have no dark theme of their own. On by default: the
+  /// app is dark, so a white page in the browser tab is the exception.
+  bool get darkenSites => _bool(_keyDarkenSites, true);
+  Future<void> setDarkenSites(bool value) async {
+    await _put(_keyDarkenSites, value.toString());
+    darkenSitesChanged.value = value;
+  }
+
+  /// Lets the browser tab, which stays alive in the background, rebuild its
+  /// view when [darkenSites] changes.
+  late final darkenSitesChanged = ValueNotifier<bool>(darkenSites);
 }
