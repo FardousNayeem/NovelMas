@@ -13,7 +13,7 @@ class DownloadsController extends GetxController {
   final novelTitles = <int, String>{}.obs;
   final progress = const QueueProgress().obs;
 
-  /// Set when a job stops needing the user — surfaced as a banner with an
+  /// Set when a job stops needing the user, surfaced as a banner with an
   /// action rather than a dialog that could be dismissed and forgotten.
   final blocked = Rxn<BlockedJob>();
 
@@ -25,7 +25,7 @@ class DownloadsController extends GetxController {
     super.onInit();
     jobs.bindStream(_services.jobs.watchJobs());
 
-    // Job rows carry a novel id; the list needs titles.
+    // Job rows carry a novel id. The list needs titles.
     ever(jobs, (rows) async {
       for (final row in rows) {
         if (novelTitles.containsKey(row.novelId)) continue;
@@ -46,7 +46,8 @@ class DownloadsController extends GetxController {
     super.onClose();
   }
 
-  String titleFor(JobRow job) => novelTitles[job.novelId] ?? 'Novel ${job.novelId}';
+  String titleFor(JobRow job) =>
+      novelTitles[job.novelId] ?? 'Novel ${job.novelId}';
 
   bool get workerRunning => _services.queue.isRunning;
 

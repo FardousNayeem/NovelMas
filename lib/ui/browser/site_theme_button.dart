@@ -26,12 +26,14 @@ class SiteThemeButton extends StatelessWidget {
           tooltip: site.isEmpty
               ? 'Dark or light pages'
               : light
-                  ? '$site shown as is. Tap for dark'
-                  : '$site shown dark. Tap for light',
+              ? '$site shown as is. Tap for dark'
+              : '$site shown dark. Tap for light',
           onPressed: site.isEmpty
               ? null
               : () => settings.setSiteTheme(site, light ? 'dark' : 'light'),
-          icon: Icon(light ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+          icon: Icon(
+            light ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+          ),
         );
       },
     );

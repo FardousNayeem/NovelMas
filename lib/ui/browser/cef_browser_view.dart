@@ -10,8 +10,8 @@ import 'dark_web.dart';
 /// The Linux browse surface: a Chromium rendered off-screen by CEF and
 /// composed into the widget tree as a texture.
 ///
-/// Behaves like the `InAppWebView` the other platforms embed — same URL
-/// reporting, same rendered-DOM capture — so the browse tab above it does not
+/// Behaves like the `InAppWebView` the other platforms embed, same URL
+/// reporting, same rendered-DOM capture, so the browse tab above it does not
 /// care which engine it is sitting on.
 class CefBrowserView extends StatefulWidget {
   const CefBrowserView({
@@ -58,7 +58,7 @@ try {
 ''';
   }
 
-  /// Sequences overlapping URL queries; only the newest answer counts.
+  /// Sequences overlapping URL queries. Only the newest answer counts.
   int _urlToken = 0;
 
   @override
@@ -70,7 +70,7 @@ try {
   Future<void> _start() async {
     final dark = DarkWeb.script(
       darken: AppServices.instance.settings.darkenSites,
-        siteModes: AppServices.instance.settings.siteThemes,
+      siteModes: AppServices.instance.settings.siteThemes,
     );
     final controller = cef.WebviewManager().createWebView(
       loading: const Center(child: CircularProgressIndicator()),
@@ -80,7 +80,7 @@ try {
     controller.setWebviewListener(
       cef.WebviewEventsListener(
         // Both of these fire for sub-frames as well as the page, so neither
-        // URL is trustworthy on its own — every event just prompts a fresh
+        // URL is trustworthy on its own, every event just prompts a fresh
         // question to the main frame.
         onUrlChanged: (_) => _reportMainFrameUrl(),
         onLoadStart: (_, _) {
@@ -172,7 +172,7 @@ try {
 
   @override
   void dispose() {
-    // Each view owns a real Chromium browser; leaking one leaks a process.
+    // Each view owns a real Chromium browser. Leaking one leaks a process.
     _controller?.dispose();
     super.dispose();
   }

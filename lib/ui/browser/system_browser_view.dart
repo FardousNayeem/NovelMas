@@ -9,8 +9,8 @@ import 'dark_web.dart';
 
 /// The mobile browse surface: the system WebView, through `webview_flutter`.
 ///
-/// Behaves like the CEF view the desktop builds embed — same URL reporting,
-/// same rendered-DOM capture — so the browse tab above it does not care which
+/// Behaves like the CEF view the desktop builds embed, same URL reporting,
+/// same rendered-DOM capture, so the browse tab above it does not care which
 /// engine it is sitting on.
 class SystemBrowserView extends StatefulWidget {
   const SystemBrowserView({
@@ -138,5 +138,6 @@ class _SystemBrowserViewState extends State<SystemBrowserView> {
   }
 
   @override
-  Widget build(BuildContext context) => wf.WebViewWidget(controller: _controller);
+  Widget build(BuildContext context) =>
+      wf.WebViewWidget(controller: _controller);
 }

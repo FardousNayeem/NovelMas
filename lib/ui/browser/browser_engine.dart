@@ -12,7 +12,7 @@ import '../../net/http_service.dart';
 ///
 /// Two engines back this: CEF on Windows, macOS and Linux, and the system
 /// WebView through `webview_flutter` on Android. They share no types at all, so
-/// the tab talks to this instead of branching on platform in a dozen places —
+/// the tab talks to this instead of branching on platform in a dozen places,
 /// and, more to the point, so the "grab this page" flow is written once and
 /// behaves identically wherever it runs.
 abstract class BrowserEngine {
@@ -57,7 +57,7 @@ abstract class _BaseEngine implements BrowserEngine {
         final decoded = jsonDecode(result);
         if (decoded is String) return decoded;
       } on FormatException {
-        // Not JSON after all; the raw string is the answer.
+        // Not JSON after all. The raw string is the answer.
       }
     }
     return result;
@@ -69,8 +69,10 @@ abstract class _BaseEngine implements BrowserEngine {
     };
     if (collected.isEmpty) return 0;
 
-    await HttpService.instance
-        .saveCookies(saveTo, collected.values.toList(growable: false));
+    await HttpService.instance.saveCookies(
+      saveTo,
+      collected.values.toList(growable: false),
+    );
     Log.info(
       'browser',
       'Synced ${collected.length} cookies for ${saveTo.host}',
@@ -79,7 +81,7 @@ abstract class _BaseEngine implements BrowserEngine {
   }
 }
 
-/// Engine backed by CEF — Windows, macOS and Linux.
+/// Engine backed by CEF (Windows, macOS and Linux).
 class CefEngine extends _BaseEngine {
   CefEngine(this._controller);
 
@@ -110,8 +112,8 @@ class CefEngine extends _BaseEngine {
 
   @override
   Future<String?> renderedHtml() async => _BaseEngine.decodeJs(
-        await _controller.evaluateJavascript('document.documentElement.outerHTML'),
-      );
+    await _controller.evaluateJavascript('document.documentElement.outerHTML'),
+  );
 
   @override
   Future<void> adoptUserAgent() async {
@@ -130,7 +132,7 @@ class CefEngine extends _BaseEngine {
   /// Asking per-URL rather than for everything matters: a browser profile
   /// accumulates cookies for dozens of ad and analytics domains, and shipping
   /// those to the novel host would be both useless and careless. The
-  /// `includeHttpOnly` flag is the important one — the session token and
+  /// `includeHttpOnly` flag is the important one: the session token and
   /// `cf_clearance` are HttpOnly and invisible to `document.cookie`.
   @override
   Future<int> syncCookies(Uri saveTo) async {
@@ -185,7 +187,7 @@ class CefEngine extends _BaseEngine {
   }
 }
 
-/// Engine backed by the system WebView through `webview_flutter` — Android.
+/// Engine backed by the system WebView through `webview_flutter` (Android).
 class SystemWebViewEngine extends _BaseEngine {
   SystemWebViewEngine(this._controller);
 
@@ -205,10 +207,10 @@ class SystemWebViewEngine extends _BaseEngine {
 
   @override
   Future<String?> renderedHtml() async => _BaseEngine.decodeJs(
-        await _controller.runJavaScriptReturningResult(
-          'document.documentElement.outerHTML',
-        ),
-      );
+    await _controller.runJavaScriptReturningResult(
+      'document.documentElement.outerHTML',
+    ),
+  );
 
   @override
   Future<void> adoptUserAgent() async {

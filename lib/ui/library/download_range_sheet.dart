@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/db/app_database.dart';
 import '../../data/repos/settings_repo.dart';
+import '../theme/tokens.dart';
 
 class DownloadRequest {
   const DownloadRequest({
@@ -49,7 +50,7 @@ class _DownloadRangeSheetState extends State<DownloadRangeSheet> {
       widget.chapters.isEmpty ? 1 : widget.chapters.first.position;
   int get _last => widget.chapters.isEmpty ? 1 : widget.chapters.last.position;
 
-  /// First chapter that has not been downloaded — the sensible default start.
+  /// First chapter that has not been downloaded, the sensible default start.
   int get _firstMissing {
     for (final chapter in widget.chapters) {
       if (chapter.status != ChapterStatus.downloaded) return chapter.position;
@@ -88,24 +89,24 @@ class _DownloadRangeSheetState extends State<DownloadRangeSheet> {
 
     return Padding(
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: MediaQuery.viewInsetsOf(context).bottom + 20,
+        left: Gap.xl,
+        right: Gap.xl,
+        top: 0,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + Gap.xl,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Download chapters', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 4),
+          const SizedBox(height: Gap.xs),
           Text(
             widget.novel.title,
             style: theme.textTheme.bodySmall,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: Gap.xl),
 
           Text('Range', style: theme.textTheme.labelLarge),
           RangeSlider(
@@ -126,9 +127,10 @@ class _DownloadRangeSheetState extends State<DownloadRangeSheet> {
               Text('Chapter $_end', style: theme.textTheme.bodySmall),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: Gap.sm),
           Wrap(
-            spacing: 8,
+            spacing: Gap.sm,
+            runSpacing: Gap.sm,
             children: [
               ActionChip(
                 label: const Text('All'),
@@ -154,7 +156,7 @@ class _DownloadRangeSheetState extends State<DownloadRangeSheet> {
             ],
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: Gap.lg),
           SwitchListTile(
             value: _onlyMissing,
             onChanged: (v) => setState(() => _onlyMissing = v),
@@ -163,7 +165,7 @@ class _DownloadRangeSheetState extends State<DownloadRangeSheet> {
             dense: true,
           ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: Gap.sm),
           Text('Gap between chapters', style: theme.textTheme.labelLarge),
           Slider(
             value: _delayMs,
@@ -180,32 +182,41 @@ class _DownloadRangeSheetState extends State<DownloadRangeSheet> {
             style: theme.textTheme.bodySmall,
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: Gap.lg),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: Gap.lg,
+              vertical: Gap.md,
+            ),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(8),
+              color: theme.colorScheme.primaryContainer,
+              borderRadius: Corner.controlRadius,
             ),
             child: Row(
               children: [
-                const Icon(Icons.schedule, size: 18),
-                const SizedBox(width: 10),
+                Icon(
+                  Icons.schedule,
+                  size: 18,
+                  color: theme.colorScheme.onPrimaryContainer,
+                ),
+                const SizedBox(width: Gap.md),
                 Expanded(
                   child: Text(
                     _effectiveCount == 0
                         ? 'Nothing to download in that range.'
                         : '$_effectiveCount chapters · about '
-                            '${_formatDuration(_estimate)}',
-                    style: theme.textTheme.bodyMedium,
+                              '${_formatDuration(_estimate)}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onPrimaryContainer,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: Gap.xl),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -213,17 +224,17 @@ class _DownloadRangeSheetState extends State<DownloadRangeSheet> {
                 onPressed: () => Navigator.of(context).pop(),
                 child: const Text('Cancel'),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: Gap.sm),
               FilledButton.icon(
                 onPressed: _effectiveCount == 0
                     ? null
                     : () => Navigator.of(context).pop(
-                          DownloadRequest(
-                            start: _start,
-                            end: _end,
-                            delayMs: _delayMs.round(),
-                          ),
+                        DownloadRequest(
+                          start: _start,
+                          end: _end,
+                          delayMs: _delayMs.round(),
                         ),
+                      ),
                 icon: const Icon(Icons.download),
                 label: const Text('Start'),
               ),
@@ -250,15 +261,14 @@ Future<DownloadRequest?> showDownloadRangeSheet(
   required NovelRow novel,
   required List<ChapterRow> chapters,
   required int defaultDelayMs,
-}) =>
-    showModalBottomSheet<DownloadRequest>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => SingleChildScrollView(
-        child: DownloadRangeSheet(
-          novel: novel,
-          chapters: chapters,
-          defaultDelayMs: defaultDelayMs,
-        ),
-      ),
-    );
+}) => showModalBottomSheet<DownloadRequest>(
+  context: context,
+  isScrollControlled: true,
+  builder: (_) => SingleChildScrollView(
+    child: DownloadRangeSheet(
+      novel: novel,
+      chapters: chapters,
+      defaultDelayMs: defaultDelayMs,
+    ),
+  ),
+);

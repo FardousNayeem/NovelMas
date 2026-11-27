@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../../data/db/app_database.dart';
 import '../controllers/library_controller.dart';
+import '../common/empty_state.dart';
 import '../theme/tokens.dart';
 import 'novel_detail_page.dart';
 
@@ -29,9 +30,10 @@ class LibraryPage extends StatelessWidget {
           return _Empty(onAdd: () => _showAddDialog(context, controller));
         }
         return ListView.separated(
-          padding: const EdgeInsets.symmetric(vertical: Gap.sm),
+          // Bottom room so the last card clears the Add novel button.
+          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, 96),
           itemCount: controller.novels.length,
-          separatorBuilder: (_, _) => const SizedBox(height: Gap.xs),
+          separatorBuilder: (_, _) => const SizedBox(height: Gap.sm),
           itemBuilder: (context, i) {
             final novel = controller.novels[i];
             return NovelTile(
@@ -62,9 +64,9 @@ class LibraryPage extends StatelessWidget {
     final id = await controller.addFromUrl(result);
     if (!context.mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(controller.statusMessage.value)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(controller.statusMessage.value)));
 
     if (id != null) {
       final novel = controller.novels.firstWhereOrNull((n) => n.id == id);
@@ -93,63 +95,69 @@ class NovelTile extends StatelessWidget {
     final fraction = total == 0 ? 0.0 : (downloaded / total).clamp(0.0, 1.0);
     final complete = total > 0 && downloaded >= total;
 
-    return InkWell(
-      onTap: () => Get.to<void>(() => NovelDetailPage(novelId: novel.id)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Gap.lg,
-          vertical: Gap.md,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            NovelCover(url: novel.coverUrl, width: 52, height: 74),
-            const SizedBox(width: Gap.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    novel.title,
-                    style: theme.textTheme.titleMedium,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    [
-                      if (novel.author.isNotEmpty) novel.author,
-                      _hostOf(novel.url),
-                    ].where((s) => s.isNotEmpty).join('  ·  '),
-                    style: theme.textTheme.bodySmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: Gap.sm),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
-                    child: LinearProgressIndicator(
-                      value: fraction,
-                      minHeight: 3,
-                      backgroundColor: theme.colorScheme.surfaceContainer,
-                      color: complete
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.primary.withValues(alpha: 0.65),
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Get.to<void>(() => NovelDetailPage(novelId: novel.id)),
+        child: Padding(
+          padding: const EdgeInsets.all(Gap.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              NovelCover(url: novel.coverUrl, width: 60, height: 86),
+              const SizedBox(width: Gap.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      novel.title,
+                      style: theme.textTheme.titleMedium,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  const SizedBox(height: Gap.xs + 2),
-                  Text(
-                    total == 0
-                        ? 'No chapter list yet'
-                        : complete
-                            ? 'All $total chapters downloaded'
-                            : '$downloaded of $total downloaded',
-                    style: theme.textTheme.labelSmall,
-                  ),
-                ],
+                    const SizedBox(height: Gap.xs),
+                    Text(
+                      [
+                        if (novel.author.isNotEmpty) novel.author,
+                        _hostOf(novel.url),
+                      ].where((s) => s.isNotEmpty).join('  ·  '),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: Gap.md),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: LinearProgressIndicator(
+                        value: fraction,
+                        minHeight: 3,
+                        backgroundColor: theme.colorScheme.surfaceContainer,
+                        color: complete
+                            ? StatusColors.of(context).success
+                            : theme.colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: Gap.sm),
+                    Text(
+                      total == 0
+                          ? 'No chapter list yet'
+                          : complete
+                          ? 'All $total chapters downloaded'
+                          : '$downloaded of $total downloaded',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: complete
+                            ? StatusColors.of(context).success
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -183,43 +191,34 @@ class NovelCover extends StatelessWidget {
     final theme = Theme.of(context);
 
     Widget fallback() => Container(
-          color: theme.colorScheme.surfaceContainer,
-          alignment: Alignment.center,
-          child: Icon(
-            Icons.menu_book_outlined,
-            size: width * 0.38,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        );
+      color: theme.colorScheme.surfaceContainer,
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.menu_book_outlined,
+        size: width * 0.38,
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
 
     return SizedBox(
       width: width,
       height: height,
       child: ClipRRect(
         borderRadius: Corner.smallRadius,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.all(color: theme.colorScheme.outline),
-            borderRadius: Corner.smallRadius,
-          ),
-          child: url == null
-              ? fallback()
-              : Image.network(
-                  url!,
-                  fit: BoxFit.cover,
-                  width: width,
-                  height: height,
-                  // A grey block while loading, sized exactly like the final
-                  // image, so rows never jump as covers arrive.
-                  loadingBuilder: (context, child, progress) =>
-                      progress == null
-                          ? child
-                          : Container(
-                              color: theme.colorScheme.surfaceContainer,
-                            ),
-                  errorBuilder: (_, _, _) => fallback(),
-                ),
-        ),
+        child: url == null
+            ? fallback()
+            : Image.network(
+                url!,
+                fit: BoxFit.cover,
+                width: width,
+                height: height,
+                // A grey block while loading, sized exactly like the final
+                // image, so rows never jump as covers arrive.
+                loadingBuilder: (context, child, progress) => progress == null
+                    ? child
+                    : Container(color: theme.colorScheme.surfaceContainer),
+                errorBuilder: (_, _, _) => fallback(),
+              ),
       ),
     );
   }
@@ -258,12 +257,12 @@ class _AddNovelDialogState extends State<_AddNovelDialog> {
               onSubmitted: (_) => _submit(),
               decoration: const InputDecoration(
                 labelText: 'Novel page URL',
-                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.link),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: Gap.md),
             Text(
-              'Paste the novel\'s main page — not a chapter.\n'
+              'Paste the novel\'s main page, not a chapter.\n'
               '· royalroad.com/fiction/12345/some-title\n'
               '· wtr-lab.com/en/novel/6789/some-title',
               style: Theme.of(context).textTheme.bodySmall,
@@ -295,37 +294,16 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.local_library_outlined, size: 48),
-              const SizedBox(height: 16),
-              Text(
-                'Nothing here yet',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Add a novel by pasting its page URL. NovelMas reads the chapter '
-                'list, then downloads chapters one at a time and builds them '
-                'into PDFs you can read offline.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add),
-                label: const Text('Add novel'),
-              ),
-            ],
-          ),
-        ),
+    return EmptyState(
+      icon: Icons.local_library_outlined,
+      title: 'Nothing here yet',
+      message:
+          'Find a novel in Browse and tap Get chapters, or paste its '
+          'page URL here.',
+      action: FilledButton.icon(
+        onPressed: onAdd,
+        icon: const Icon(Icons.add),
+        label: const Text('Add novel'),
       ),
     );
   }

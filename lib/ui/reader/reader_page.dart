@@ -14,7 +14,7 @@ import 'reader_theme.dart';
 /// Reads one volume PDF.
 ///
 /// Reading position is saved back to the volume row on every page change, so
-/// closing and reopening lands where you left off — the thing that makes a
+/// closing and reopening lands where you left off, the thing that makes a
 /// PDF-based reader tolerable for a 900-chapter serial.
 class ReaderPage extends StatefulWidget {
   const ReaderPage({
@@ -59,7 +59,7 @@ class _ReaderPageState extends State<ReaderPage> {
   /// Jumps to a chapter using the named destinations the PDF builder wrote.
   ///
   /// The outline entries are titled `<position>. <title>`, so the position is
-  /// enough to find one without storing page numbers per chapter — which would
+  /// enough to find one without storing page numbers per chapter, which would
   /// go stale the moment a volume is rebuilt at a different font size.
   Future<void> _jumpToChapter(int position) async {
     try {
@@ -172,7 +172,7 @@ class _ReaderPageState extends State<ReaderPage> {
           initialPageNumber: widget.volume.lastReadPage,
           params: PdfViewerParams(
             // The viewer keeps reporting for a frame or two after the reader
-            // is popped — closing mid-load used to land on a `setState` after
+            // is popped, closing mid-load used to land on a `setState` after
             // dispose.
             backgroundColor: _theme.backgroundColor,
             pagePaintCallbacks: _theme.pagePainters,
@@ -199,12 +199,14 @@ class _ReaderPageState extends State<ReaderPage> {
                   Text('$_currentPage / $_pageCount'),
                   Expanded(
                     child: Slider(
-                      value: _currentPage.toDouble().clamp(1, _pageCount.toDouble()),
+                      value: _currentPage.toDouble().clamp(
+                        1,
+                        _pageCount.toDouble(),
+                      ),
                       min: 1,
                       max: _pageCount.toDouble(),
-                      onChanged: (v) => _controller.goToPage(
-                        pageNumber: v.round(),
-                      ),
+                      onChanged: (v) =>
+                          _controller.goToPage(pageNumber: v.round()),
                     ),
                   ),
                 ],
@@ -216,7 +218,7 @@ class _ReaderPageState extends State<ReaderPage> {
 
   /// Remembers the page without letting a write failure escape.
   ///
-  /// Cheap, and losing your place is worse than the cost — but it is a
+  /// Cheap, and losing your place is worse than the cost, but it is a
   /// fire-and-forget database write on every scroll, so a failure has to be
   /// swallowed here rather than surfacing as an unhandled async error.
   void _savePosition(int pageNumber) {
@@ -224,8 +226,8 @@ class _ReaderPageState extends State<ReaderPage> {
       _services.library
           .saveReadingPosition(widget.volume.id, pageNumber)
           .catchError((Object e) {
-        Log.warn('reader', 'Could not save the reading position', e);
-      }),
+            Log.warn('reader', 'Could not save the reading position', e);
+          }),
     );
   }
 
@@ -234,9 +236,9 @@ class _ReaderPageState extends State<ReaderPage> {
     // `controller.document` asserts when nothing is attached yet, so tapping
     // the chapter list while the PDF is still opening would throw.
     if (!_controller.isReady) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Still opening the PDF…')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Still opening the PDF…')));
       return;
     }
 
@@ -291,14 +293,14 @@ class _ReaderPageState extends State<ReaderPage> {
   }
 
   Future<void> _export(String path) async {
-    // Android's scoped storage makes writing to a user-visible folder awkward;
-    // the share sheet ("Save to Files") is the path that needs no permission.
+    // Android's scoped storage makes writing to a user-visible folder awkward.
+    // The share sheet ("Save to Files") is the path that needs no permission.
     // Desktop already has the file somewhere reachable, so just say where.
     if (PlatformCaps.hasScopedStorage) {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(path)],
-          text: '${widget.novel.title} — Volume ${widget.volume.number}',
+          text: '${widget.novel.title}, Volume ${widget.volume.number}',
         ),
       );
       return;
@@ -320,8 +322,9 @@ class _ReaderPageState extends State<ReaderPage> {
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Rebuild failed: $e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Rebuild failed: $e')));
     }
   }
 }

@@ -3,9 +3,12 @@ import 'package:get/get.dart';
 
 import '../../app_services.dart';
 import '../../data/db/app_database.dart';
+import '../common/section_header.dart';
 import '../controllers/library_controller.dart';
 import '../reader/reader_page.dart';
+import '../theme/tokens.dart';
 import 'download_range_sheet.dart';
+import 'library_page.dart';
 
 /// Everything about one novel: what has been downloaded, what is readable, and
 /// the controls to queue more.
@@ -57,10 +60,7 @@ class _NovelDetailPageState extends State<NovelDetailPage> {
                 value: 'volume-size',
                 child: Text('Chapters per volume…'),
               ),
-              PopupMenuItem(
-                value: 'rebuild',
-                child: Text('Rebuild all PDFs'),
-              ),
+              PopupMenuItem(value: 'rebuild', child: Text('Rebuild all PDFs')),
               PopupMenuItem(
                 value: 'delete',
                 child: Text('Remove from library'),
@@ -82,7 +82,7 @@ class _NovelDetailPageState extends State<NovelDetailPage> {
               _Header(novel: novel, chapters: chapters),
               if (_busy) const LinearProgressIndicator(),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, 0),
                 child: Row(
                   children: [
                     Expanded(
@@ -101,24 +101,27 @@ class _NovelDetailPageState extends State<NovelDetailPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: Gap.sm),
               _VolumesSection(novel: novel),
-              const Divider(height: 32),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(
-                  'Chapters',
-                  style: theme.textTheme.titleMedium,
-                ),
+              SectionHeader(
+                'Chapters',
+                description: chapters.isEmpty
+                    ? null
+                    : '$downloaded of ${chapters.length} downloaded',
               ),
               if (chapters.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('No chapter list yet — try Sync.'),
+                Padding(
+                  padding: const EdgeInsets.all(Gap.lg + 4),
+                  child: Text(
+                    'No chapter list yet. Use Sync to fetch it.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               for (final chapter in chapters)
                 _ChapterTile(novel: novel, chapter: chapter),
-              const SizedBox(height: 32),
+              const SizedBox(height: Gap.xxl),
             ],
           );
         },
@@ -163,9 +166,9 @@ class _NovelDetailPageState extends State<NovelDetailPage> {
     await controller.syncChapters(novel);
     if (!mounted) return;
     setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(controller.statusMessage.value)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(controller.statusMessage.value)));
   }
 
   Future<void> _menu(String value, NovelRow novel) async {
@@ -189,13 +192,14 @@ class _NovelDetailPageState extends State<NovelDetailPage> {
         try {
           final count = await _services.volumes.rebuildAll(novel);
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Rebuilt $count volume PDFs')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Rebuilt $count volume PDFs')));
         } catch (e) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('Rebuild failed: $e')));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Rebuild failed: $e')));
         } finally {
           if (mounted) setState(() => _busy = false);
         }
@@ -244,50 +248,37 @@ class _Header extends StatelessWidget {
     }
 
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(Gap.lg + 4, Gap.sm, Gap.lg, Gap.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 86,
-                height: 122,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: novel.coverUrl == null
-                      ? Container(
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          child: const Icon(Icons.menu_book),
-                        )
-                      : Image.network(
-                          novel.coverUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Container(
-                            color: theme.colorScheme.surfaceContainerHighest,
-                            child: const Icon(Icons.menu_book),
-                          ),
-                        ),
-                ),
-              ),
-              const SizedBox(width: 14),
+              NovelCover(url: novel.coverUrl, width: 92, height: 132),
+              const SizedBox(width: Gap.lg + 4),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(novel.title, style: theme.textTheme.titleLarge),
+                    Text(novel.title, style: theme.textTheme.headlineSmall),
                     if (novel.author.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(novel.author, style: theme.textTheme.bodyMedium),
+                      const SizedBox(height: Gap.xs),
+                      Text(
+                        novel.author,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                     ],
-                    const SizedBox(height: 8),
+                    const SizedBox(height: Gap.md),
                     Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                      spacing: Gap.sm - 2,
+                      runSpacing: Gap.sm - 2,
                       children: [
                         _Chip(
-                          label: '${counts[ChapterStatus.downloaded] ?? 0}'
+                          label:
+                              '${counts[ChapterStatus.downloaded] ?? 0}'
                               ' / ${chapters.length} downloaded',
                           tone: _Tone.good,
                         ),
@@ -309,12 +300,14 @@ class _Header extends StatelessWidget {
             ],
           ),
           if (novel.description.isNotEmpty) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: Gap.lg),
             Text(
               novel.description,
               maxLines: 5,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ],
@@ -333,19 +326,25 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final status = StatusColors.of(context);
     final color = switch (tone) {
-      _Tone.good => scheme.primaryContainer,
-      _Tone.warn => scheme.tertiaryContainer,
-      _Tone.bad => scheme.errorContainer,
+      _Tone.good => status.success,
+      _Tone.warn => status.warning,
+      _Tone.bad => status.danger,
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: Gap.sm + 2, vertical: 3),
       decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(999),
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(Corner.pill),
       ),
-      child: Text(label, style: Theme.of(context).textTheme.labelSmall),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }
@@ -370,16 +369,17 @@ class _VolumesSection extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                'Volumes',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+            SectionHeader(
+              'Volumes',
+              description:
+                  '${volumes.length} PDF${volumes.length == 1 ? '' : 's'} ready to read',
             ),
             for (final volume in volumes)
               ListTile(
-                leading: const Icon(Icons.picture_as_pdf),
+                leading: Icon(
+                  Icons.picture_as_pdf_outlined,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
                 title: Text('Volume ${volume.number}'),
                 subtitle: Text(
                   'Chapters ${volume.startPosition}–${volume.endPosition} · '
@@ -435,13 +435,14 @@ class _ChapterTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final status = StatusColors.of(context);
     final (icon, color) = switch (chapter.status) {
-      ChapterStatus.downloaded => (Icons.check_circle, Colors.green),
-      ChapterStatus.locked => (Icons.lock_outline, Colors.orange),
-      ChapterStatus.notReleased => (Icons.schedule, Colors.grey),
-      ChapterStatus.failed => (Icons.error_outline, Colors.red),
-      ChapterStatus.skipped => (Icons.remove_circle_outline, Colors.grey),
-      ChapterStatus.pending => (Icons.circle_outlined, Colors.grey),
+      ChapterStatus.downloaded => (Icons.check_circle, status.success),
+      ChapterStatus.locked => (Icons.lock_outline, status.warning),
+      ChapterStatus.notReleased => (Icons.schedule, status.idle),
+      ChapterStatus.failed => (Icons.error_outline, status.danger),
+      ChapterStatus.skipped => (Icons.remove_circle_outline, status.idle),
+      ChapterStatus.pending => (Icons.circle_outlined, status.idle),
     };
 
     final alreadyHave = chapter.status == ChapterStatus.downloaded;
@@ -491,7 +492,7 @@ class _ChapterTile extends StatelessWidget {
     }
 
     if (holder == null) {
-      // The text is downloaded but no PDF covers it yet — say so, rather than
+      // The text is downloaded but no PDF covers it yet. Say so, rather than
       // opening a reader with nothing in it.
       messenger.showSnackBar(
         const SnackBar(
@@ -513,8 +514,10 @@ class _ChapterTile extends StatelessWidget {
   }
 
   Future<void> _queueOne(BuildContext context) async {
-    await Get.find<LibraryController>()
-        .queueSingleChapter(novel, chapter.position);
+    await Get.find<LibraryController>().queueSingleChapter(
+      novel,
+      chapter.position,
+    );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Queued chapter ${chapter.position}')),
@@ -542,11 +545,11 @@ class _VolumeSizeDialogState extends State<_VolumeSizeDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Each PDF holds this many chapters. Smaller volumes open faster; '
+            'Each PDF holds this many chapters. Smaller volumes open faster, '
             'larger ones mean fewer files.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: Gap.md),
           DropdownButton<int>(
             value: _value,
             isExpanded: true,

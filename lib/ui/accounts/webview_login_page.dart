@@ -11,7 +11,7 @@ import '../browser/system_browser_view.dart';
 /// Turnstile checks that wtr-lab's reader endpoint can demand.
 ///
 /// The point of this screen is the cookie handoff. Whatever the user does in
-/// here — password, Google button, CAPTCHA — the result is a set of cookies in
+/// here (password, Google button, CAPTCHA), the result is a set of cookies in
 /// the browser's own store. Those get copied into the app's Dio cookie jar so
 /// the download queue inherits the session.
 ///
@@ -28,7 +28,7 @@ class WebViewLoginPage extends StatefulWidget {
 
   final NovelSource source;
 
-  /// Defaults to the source's login page; a challenge handoff passes the URL
+  /// Defaults to the source's login page. A challenge handoff passes the URL
   /// that triggered the check instead.
   final String? startUrl;
 
@@ -135,7 +135,8 @@ class _WebViewLoginPageState extends State<WebViewLoginPage> {
         initialUrl: _initialUrl,
         onEngineReady: (engine) => _engine = engine,
         onUrlChanged: (url) => _set(() => _current = url),
-        onLoadingChanged: (loading) => _set(() => _progress = loading ? 0.4 : 1),
+        onLoadingChanged: (loading) =>
+            _set(() => _progress = loading ? 0.4 : 1),
       );
     }
 
@@ -182,8 +183,9 @@ class _WebViewLoginPageState extends State<WebViewLoginPage> {
 
   void _report(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -201,11 +203,8 @@ Future<bool> showWebViewLogin(
 
   final result = await Navigator.of(context).push<bool>(
     MaterialPageRoute(
-      builder: (_) => WebViewLoginPage(
-        source: source,
-        startUrl: startUrl,
-        title: title,
-      ),
+      builder: (_) =>
+          WebViewLoginPage(source: source, startUrl: startUrl, title: title),
     ),
   );
   return result ?? false;

@@ -8,13 +8,13 @@ import '../../core/platform_caps.dart';
 ///
 /// Flutter's Linux embedder has no platform-view support, so no plugin can put
 /// a native browser widget into the widget tree there at all. CEF sidesteps
-/// that entirely — it runs a full Chromium off-screen and hands each frame to
-/// Flutter as a texture, which composes like any other widget — and it does so
+/// that entirely: it runs a full Chromium off-screen and hands each frame to
+/// Flutter as a texture, which composes like any other widget, and it does so
 /// identically on Windows and macOS, so all three desktops run one engine
 /// instead of three.
 ///
 /// Started once, before any browser widget is built, because `createWebView`
-/// asserts on an uninitialised manager. Failure is not fatal — the browse tab
+/// asserts on an uninitialised manager. Failure is not fatal: the browse tab
 /// simply stays hidden and login falls back to driving an installed Chrome.
 abstract final class CefHost {
   static bool _started = false;

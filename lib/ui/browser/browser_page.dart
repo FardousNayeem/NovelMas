@@ -33,7 +33,11 @@ class BrowserPage extends StatefulWidget {
 }
 
 class _BrowserPageState extends State<BrowserPage> {
-  /// Whichever engine is embedded here — CEF on desktop, the system WebView
+  /// Toolbar height. The reload button's slot is square to it, so the
+  /// left and right controls line up on the same centre line.
+  static const _barHeight = 60.0;
+
+  /// Whichever engine is embedded here, CEF on desktop, the system WebView
   /// on Android. Everything below this line is written once against the
   /// abstraction.
   BrowserEngine? _engine;
@@ -73,26 +77,31 @@ class _BrowserPageState extends State<BrowserPage> {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: _barHeight,
         titleSpacing: 0,
-        leading: IconButton(
-          tooltip: 'Reload page',
-          onPressed: () => _engine?.reload(),
-          icon: const Icon(Icons.refresh),
+        leadingWidth: _barHeight,
+        leading: Center(
+          child: IconButton(
+            tooltip: 'Reload page',
+            onPressed: () => _engine?.reload(),
+            icon: const Icon(Icons.refresh),
+          ),
         ),
-        title: _UrlBar(
-          controller: _urlBar,
-          onSubmit: _go,
-        ),
+        title: _UrlBar(controller: _urlBar, onSubmit: _go),
         actions: [
+          const SizedBox(width: Gap.sm),
           SiteThemeButton(host: _current?.host ?? ''),
           AdblockShieldButton(host: _current?.host ?? ''),
+          const SizedBox(width: Gap.sm),
         ],
-        bottom: _progress > 0 && _progress < 1
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(2),
-                child: LinearProgressIndicator(value: _progress),
-              )
-            : null,
+        // Always 2px tall, so the page below does not shift when a load
+        // starts or ends.
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(2),
+          child: _progress > 0 && _progress < 1
+              ? LinearProgressIndicator(value: _progress, minHeight: 2)
+              : const SizedBox(height: 2),
+        ),
       ),
       body: Column(
         children: [
@@ -123,14 +132,14 @@ class _BrowserPageState extends State<BrowserPage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : Icon(_isGeneric ? Icons.auto_fix_high : Icons.download),
-              // A recognised site is a promise; an unknown one is an attempt.
+              // A recognised site is a promise. An unknown one is an attempt.
               // Saying so up front beats a confident button that fails.
               label: Text(
                 _working
                     ? 'Reading…'
                     : _isGeneric
-                        ? 'Try this page'
-                        : 'Get chapters',
+                    ? 'Try this page'
+                    : 'Get chapters',
               ),
               backgroundColor: _isGeneric
                   ? theme.colorScheme.secondaryContainer
@@ -156,7 +165,8 @@ class _BrowserPageState extends State<BrowserPage> {
         onUrlChanged: _onUrlChanged,
         // CEF reports start and end rather than a percentage, so the bar is
         // indeterminate-ish: full or hidden.
-        onLoadingChanged: (loading) => _set(() => _progress = loading ? 0.4 : 1),
+        onLoadingChanged: (loading) =>
+            _set(() => _progress = loading ? 0.4 : 1),
       );
     }
 
@@ -173,11 +183,11 @@ class _BrowserPageState extends State<BrowserPage> {
   /// fixed when the view is made, and on first run that happens before the
   /// filter lists have downloaded. The page reloads once when they arrive.
   int get _viewKey => Object.hash(
-        AppServices.instance.adblock.version,
-        AppServices.instance.adblock.networkRuleCount,
-        AppServices.instance.settings.darkenSites,
-        AppServices.instance.settings.siteThemesChanged.value,
-      );
+    AppServices.instance.adblock.version,
+    AppServices.instance.adblock.networkRuleCount,
+    AppServices.instance.settings.darkenSites,
+    AppServices.instance.settings.siteThemesChanged.value,
+  );
 
   void _onUrlChanged(Uri? url) {
     if (url == null) return;
@@ -214,10 +224,9 @@ class _BrowserPageState extends State<BrowserPage> {
     try {
       // Carry the browsing session across first, or the headless fetch runs
       // signed-out and every chapter comes back locked.
-      final synced =
-          await _engine?.syncCookies(_current ?? match.url) ?? 0;
+      final synced = await _engine?.syncCookies(_current ?? match.url) ?? 0;
       if (synced == 0) {
-        Log.warn('browser', 'No cookies to carry over; fetching signed-out');
+        Log.warn('browser', 'No cookies to carry over, fetching signed-out');
       }
 
       // Hand over the DOM as rendered, scripts already run. On a single-page
@@ -279,7 +288,7 @@ class _BrowserPageState extends State<BrowserPage> {
     try {
       final html = await engine.renderedHtml();
       if (html == null || html.trim().isEmpty) {
-        Log.warn('browser', 'WebView returned no HTML; falling back to fetch');
+        Log.warn('browser', 'WebView returned no HTML, falling back to fetch');
         return;
       }
       GenericSource.cacheRenderedPage(url, html);
@@ -291,8 +300,9 @@ class _BrowserPageState extends State<BrowserPage> {
   }
 
   void _say(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -304,20 +314,37 @@ class _UrlBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: Gap.lg),
+    final theme = Theme.of(context);
+    final radius = BorderRadius.circular(Corner.pill);
+    OutlineInputBorder border(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: radius,
+          borderSide: BorderSide(color: color, width: width),
+        );
+
+    return SizedBox(
+      height: 40,
       child: TextField(
         controller: controller,
         onSubmitted: onSubmit,
         keyboardType: TextInputType.url,
         textInputAction: TextInputAction.go,
-        style: Theme.of(context).textTheme.bodySmall,
+        style: theme.textTheme.bodyMedium,
         maxLines: 1,
-        decoration: const InputDecoration(
+        textAlignVertical: TextAlignVertical.center,
+        decoration: InputDecoration(
           isDense: true,
           hintText: 'Search or paste a link',
-          prefixIcon: Icon(Icons.lock_outline, size: 16),
-          prefixIconConstraints: BoxConstraints(minWidth: 34),
+          contentPadding: const EdgeInsets.symmetric(horizontal: Gap.lg),
+          prefixIcon: Icon(
+            Icons.lock_outline,
+            size: 16,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          prefixIconConstraints: const BoxConstraints(minWidth: 40),
+          border: border(Colors.transparent),
+          enabledBorder: border(Colors.transparent),
+          focusedBorder: border(theme.colorScheme.primary, 1.5),
         ),
       ),
     );
@@ -336,29 +363,39 @@ class _SiteBar extends StatelessWidget {
     final theme = Theme.of(context);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: Gap.lg,
-        vertical: Gap.sm,
-      ),
+      height: 48,
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: theme.colorScheme.outline)),
       ),
       child: Row(
         children: [
-          for (final source in sources)
-            Padding(
-              padding: const EdgeInsets.only(right: Gap.sm),
-              child: ActionChip(
-                label: Text(source.displayName),
-                onPressed: () => onPick(source),
+          Expanded(
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: Gap.lg),
+              itemCount: sources.length,
+              separatorBuilder: (_, _) => const SizedBox(width: Gap.sm),
+              itemBuilder: (context, i) => Center(
+                child: ActionChip(
+                  avatar: const Icon(Icons.public, size: 16),
+                  label: Text(sources[i].displayName),
+                  onPressed: () => onPick(sources[i]),
+                ),
               ),
             ),
-          const Spacer(),
-          Text(
-            'Sign in here, then tap Get chapters',
-            style: theme.textTheme.labelSmall,
-            overflow: TextOverflow.ellipsis,
           ),
+          // On a phone the chips need the whole row.
+          if (MediaQuery.sizeOf(context).width >= 600)
+            Padding(
+              padding: const EdgeInsets.only(right: Gap.lg, left: Gap.sm),
+              child: Text(
+                'Sign in here, then tap Get chapters',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
         ],
       ),
     );

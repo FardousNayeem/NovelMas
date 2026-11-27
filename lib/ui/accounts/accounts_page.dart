@@ -5,11 +5,12 @@ import '../../core/platform_caps.dart';
 import '../../data/db/app_database.dart';
 import '../../sources/novel_source.dart';
 import '../controllers/accounts_controller.dart';
+import '../theme/tokens.dart';
 import 'chrome_login_dialog.dart';
 import 'cookie_import_dialog.dart';
 import 'webview_login_page.dart';
 
-/// One card per supported site: sign in, check the session, sign out.
+/// One tile per supported site: sign in, check the session, sign out.
 class AccountsPage extends StatelessWidget {
   const AccountsPage({super.key});
 
@@ -21,7 +22,7 @@ class AccountsPage extends StatelessWidget {
       appBar: AppBar(title: const Text('Accounts')),
       body: Obx(
         () => ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, Gap.xl),
           children: [
             if (!controller.keychainAvailable)
               const _Notice(
@@ -36,7 +37,8 @@ class AccountsPage extends StatelessWidget {
                 icon: Icons.public_off,
                 // Says what is missing *and* what to do instead. A hidden
                 // browse tab with no explanation just reads as a broken build.
-                text: 'There is no browse tab because '
+                text:
+                    'There is no browse tab because '
                     '${PlatformCaps.embeddedWebViewProblem} '
                     '${chromeLoginAvailable ? 'Sign in with browser opens a real Chrome instead and copies the session across, so nothing is lost.' : 'Install Chrome to sign in through it, or use Import session to paste the cookie header by hand.'}',
               ),
@@ -67,22 +69,39 @@ class _SourceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final status = StatusColors.of(context);
     final signedIn = account?.status == AccountStatus.loggedIn;
+    final expired = account?.status == AccountStatus.expired;
+    final statusColor = signedIn
+        ? status.success
+        : expired
+        ? status.warning
+        : status.idle;
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: Gap.md),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Gap.lg + 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(
-                  signedIn ? Icons.verified_user : Icons.person_outline,
-                  color: signedIn ? Colors.green : theme.disabledColor,
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    signedIn ? Icons.verified_user : Icons.person_outline,
+                    size: 20,
+                    color: statusColor,
+                  ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: Gap.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -91,9 +110,12 @@ class _SourceCard extends StatelessWidget {
                         source.displayName,
                         style: theme.textTheme.titleMedium,
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         _statusLine(),
-                        style: theme.textTheme.bodySmall,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: signedIn ? status.success : null,
+                        ),
                       ),
                     ],
                   ),
@@ -107,25 +129,27 @@ class _SourceCard extends StatelessWidget {
               ],
             ),
             if (source.requiresLogin && !signedIn) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: Gap.md),
               Text(
                 'This site needs an account before most chapters can be read.',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.error),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
               ),
             ],
             if (account?.lastError != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: Gap.sm),
               Text(
                 account!.lastError!,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.error),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
               ),
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: Gap.lg),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: Gap.sm,
+              runSpacing: Gap.sm,
               children: [
                 if (!signedIn)
                   FilledButton.icon(
@@ -167,10 +191,11 @@ class _SourceCard extends StatelessWidget {
     final row = account;
     if (row == null) return 'Not signed in';
     return switch (row.status) {
-      AccountStatus.loggedIn => row.displayName?.isNotEmpty == true
-          ? 'Signed in as ${row.displayName}'
-          : 'Signed in',
-      AccountStatus.expired => 'Session expired — sign in again',
+      AccountStatus.loggedIn =>
+        row.displayName?.isNotEmpty == true
+            ? 'Signed in as ${row.displayName}'
+            : 'Signed in',
+      AccountStatus.expired => 'Session expired, sign in again',
       AccountStatus.loggedOut => 'Not signed in',
     };
   }
@@ -235,13 +260,13 @@ class _SourceCard extends StatelessWidget {
   Future<void> _browserSignIn(BuildContext context, {String? startUrl}) async {
     final controller = Get.find<AccountsController>();
 
-    // Three ways in, best first: the embedded browser; a real Chrome driven
+    // Three ways in, best first: the embedded browser. A real Chrome driven
     // over the DevTools protocol, which can hand back the HttpOnly session
-    // cookie the embedded one would have; and pasting the header by hand.
+    // cookie the embedded one would have. And pasting the header by hand.
     final imported = PlatformCaps.hasEmbeddedWebView
         ? await showWebViewLogin(context, source: source, startUrl: startUrl)
         : await (showChromeLogin(context, source: source, startUrl: startUrl) ??
-            showCookieImport(context, source: source));
+              showCookieImport(context, source: source));
 
     if (!imported || !context.mounted) return;
 
@@ -251,7 +276,7 @@ class _SourceCard extends StatelessWidget {
       context,
       ok
           ? 'Signed in to ${source.displayName}'
-          : 'No session found — try signing in again',
+          : 'No session found, try signing in again',
     );
   }
 
@@ -269,8 +294,9 @@ class _SourceCard extends StatelessWidget {
   }
 
   static void _toast(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -319,10 +345,10 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
               autofillHints: const [AutofillHints.email],
               decoration: const InputDecoration(
                 labelText: 'Email or username',
-                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.alternate_email),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: Gap.md),
             TextField(
               controller: _password,
               obscureText: _obscure,
@@ -330,8 +356,9 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
               onSubmitted: (_) => _submit(),
               decoration: InputDecoration(
                 labelText: 'Password',
-                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.lock_outline),
                 suffixIcon: IconButton(
+                  tooltip: _obscure ? 'Show password' : 'Hide password',
                   icon: Icon(
                     _obscure ? Icons.visibility : Icons.visibility_off,
                   ),
@@ -339,7 +366,7 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
                 ),
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: Gap.sm),
             CheckboxListTile(
               value: _remember,
               onChanged: (v) => setState(() => _remember = v ?? false),
@@ -365,9 +392,9 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
 
   void _submit() {
     if (_username.text.trim().isEmpty || _password.text.isEmpty) return;
-    Navigator.of(context).pop(
-      _Credentials(_username.text.trim(), _password.text, _remember),
-    );
+    Navigator.of(
+      context,
+    ).pop(_Credentials(_username.text.trim(), _password.text, _remember));
   }
 }
 
@@ -381,16 +408,23 @@ class _Notice extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
-      color: theme.colorScheme.secondaryContainer,
-      margin: const EdgeInsets.only(bottom: 12),
+      color: theme.colorScheme.primaryContainer,
+      margin: const EdgeInsets.only(bottom: Gap.md),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(Gap.lg),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 20),
-            const SizedBox(width: 10),
-            Expanded(child: Text(text, style: theme.textTheme.bodySmall)),
+            Icon(icon, size: 20, color: theme.colorScheme.onPrimaryContainer),
+            const SizedBox(width: Gap.md),
+            Expanded(
+              child: Text(
+                text,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onPrimaryContainer,
+                ),
+              ),
+            ),
           ],
         ),
       ),

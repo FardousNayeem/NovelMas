@@ -73,8 +73,11 @@ class AccountsController extends GetxController {
     } on LoginFailure catch (e) {
       final url = e.challengeUrl;
       if (url != null) return LoginNeedsBrowser(e.message, url);
-      await _services.accounts
-          .recordStatus(source.id, AccountStatus.loggedOut, error: e.message);
+      await _services.accounts.recordStatus(
+        source.id,
+        AccountStatus.loggedOut,
+        error: e.message,
+      );
       return LoginRejected(e.message);
     } on ChallengeRequiredFailure catch (e) {
       return LoginNeedsBrowser(e.message, e.challengeUrl);
@@ -123,23 +126,27 @@ class AccountsController extends GetxController {
   /// Re-checks a stored session, and silently signs back in when the password
   /// was remembered and the cookie has lapsed.
   ///
-  /// Not called `refresh` — `GetxController` already has one with a different
+  /// Not called `refresh` because `GetxController` already has one with a different
   /// signature.
   Future<bool> refreshSession(NovelSource source) async {
     busySourceId.value = source.id;
     try {
       final account = await source.currentAccount();
       if (account != null) {
-        await _services.accounts
-            .recordStatus(source.id, AccountStatus.loggedIn);
+        await _services.accounts.recordStatus(
+          source.id,
+          AccountStatus.loggedIn,
+        );
         return true;
       }
 
       final row = accountFor(source.id);
       if (row == null || !row.hasStoredPassword) {
         if (row != null) {
-          await _services.accounts
-              .recordStatus(source.id, AccountStatus.expired);
+          await _services.accounts.recordStatus(
+            source.id,
+            AccountStatus.expired,
+          );
         }
         return false;
       }

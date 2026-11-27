@@ -11,7 +11,7 @@ import '../../sources/novel_source.dart';
 ///
 /// The last resort, reached when neither the embedded browser nor a Chrome to
 /// drive is available. Rather than ship a login screen that silently fails, the
-/// user signs in with their own browser and pastes the cookie header across —
+/// user signs in with their own browser and pastes the cookie header across,
 /// which works everywhere, because it asks nothing of the app but a text
 /// field.
 class CookieImportDialog extends StatefulWidget {
@@ -64,8 +64,12 @@ class _CookieImportDialogState extends State<CookieImportDialog> {
                 'Open DevTools (F12) → Network → click any request → copy the '
                 'whole "cookie" request header.',
               ),
-              _step(theme, 3, 'Paste it below, along with your browser\'s user '
-                  'agent (Console → navigator.userAgent).'),
+              _step(
+                theme,
+                3,
+                'Paste it below, along with your browser\'s user '
+                'agent (Console → navigator.userAgent).',
+              ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: _openSite,
@@ -81,7 +85,6 @@ class _CookieImportDialogState extends State<CookieImportDialog> {
                 decoration: const InputDecoration(
                   labelText: 'Cookie header',
                   hintText: 'name=value; other=value; …',
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
@@ -95,15 +98,15 @@ class _CookieImportDialogState extends State<CookieImportDialog> {
                       'Must match the browser you signed in with, or the '
                       'anti-bot cookie will be rejected.',
                   helperMaxLines: 3,
-                  border: OutlineInputBorder(),
                 ),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
                 Text(
                   _error!,
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: theme.colorScheme.error),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
                 ),
               ],
             ],
@@ -124,18 +127,18 @@ class _CookieImportDialogState extends State<CookieImportDialog> {
   }
 
   Widget _step(ThemeData theme, int number, String text) => Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 20,
-              child: Text('$number.', style: theme.textTheme.bodySmall),
-            ),
-            Expanded(child: Text(text, style: theme.textTheme.bodySmall)),
-          ],
+    padding: const EdgeInsets.only(top: 6),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 20,
+          child: Text('$number.', style: theme.textTheme.bodySmall),
         ),
-      );
+        Expanded(child: Text(text, style: theme.textTheme.bodySmall)),
+      ],
+    ),
+  );
 
   Future<void> _openSite() async {
     try {
@@ -175,9 +178,11 @@ class _CookieImportDialogState extends State<CookieImportDialog> {
       // Prove it worked rather than claiming success on a paste.
       final account = await widget.source.currentAccount();
       if (account == null) {
-        setState(() => _error =
-            'Those cookies did not produce a signed-in session. Check you '
-            'copied the whole header from a logged-in tab.');
+        setState(
+          () => _error =
+              'Those cookies did not produce a signed-in session. Check you '
+              'copied the whole header from a logged-in tab.',
+        );
         return;
       }
 

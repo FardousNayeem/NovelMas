@@ -31,7 +31,7 @@ class LibraryController extends GetxController {
   /// listing, and saves both. Returns the local novel id.
   ///
   /// The listing is fetched here rather than lazily at download time so the
-  /// user can see what they are about to queue — and so a novel that has
+  /// user can see what they are about to queue, and so a novel that has
   /// changed source markup fails loudly at add time instead of silently
   /// producing an empty job.
   Future<int?> addFromUrl(String input) async {
@@ -56,7 +56,7 @@ class LibraryController extends GetxController {
 
       statusMessage.value = result.added == 0
           ? '"${novel.title}" is already up to date (${refs.length} chapters)'
-          : 'Added "${novel.title}" — ${refs.length} chapters';
+          : 'Added "${novel.title}", ${refs.length} chapters';
       return novelId;
     } on AuthRequiredFailure catch (e) {
       statusMessage.value = 'Sign in to ${resolved.source.displayName} first.';
@@ -140,7 +140,7 @@ class LibraryController extends GetxController {
 
   /// Removes the novel, its chapters, and the PDFs it wrote to disk.
   ///
-  /// The database rows cascade, but the generated files do not — without this
+  /// The database rows cascade, but the generated files do not. Without this
   /// the library folder accumulates PDFs for novels that no longer exist.
   Future<void> deleteNovel(NovelRow novel) async {
     await _services.library.deleteNovel(novel.id);
@@ -150,7 +150,7 @@ class LibraryController extends GetxController {
       final dir = AppPaths.instance.novelDir(novel.folderName);
       if (await dir.exists()) await dir.delete(recursive: true);
     } catch (e) {
-      // The rows are already gone; a stranded folder is not worth failing on.
+      // The rows are already gone. A stranded folder is not worth failing on.
       Log.warn('library', 'Could not delete the PDF folder', e);
     }
   }

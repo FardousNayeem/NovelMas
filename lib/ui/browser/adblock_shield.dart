@@ -2,6 +2,7 @@ import 'package:adblock_plugin_flutter/adblock_plugin_flutter.dart';
 import 'package:flutter/material.dart';
 
 import '../../app_services.dart';
+import '../theme/tokens.dart';
 
 AdblockService get _adblock => AppServices.instance.adblock;
 
@@ -26,9 +27,12 @@ class AdblockShieldButton extends StatelessWidget {
           color: on ? cs.primary : cs.onSurfaceVariant,
         );
         return IconButton(
-          tooltip: on ? 'Ad blocker: $n blocked on this page' : 'Ad blocker is off here',
+          tooltip: on
+              ? 'Ad blocker: $n blocked on this page'
+              : 'Ad blocker is off here',
           onPressed: () => showModalBottomSheet<void>(
             context: context,
+            showDragHandle: true,
             builder: (_) => AdblockSheet(host: host),
           ),
           icon: !on || n == 0
@@ -61,19 +65,35 @@ class AdblockSheet extends StatelessWidget {
         final paused = a.isPaused(host);
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+            padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.sm, Gap.xl, Gap.lg),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Ad blocker', style: t.textTheme.titleLarge),
-                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Icon(
+                      a.enabled && !paused
+                          ? Icons.shield
+                          : Icons.shield_outlined,
+                      color: a.enabled && !paused
+                          ? t.colorScheme.primary
+                          : t.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: Gap.md),
+                    Text('Ad blocker', style: t.textTheme.titleLarge),
+                  ],
+                ),
+                const SizedBox(height: Gap.sm),
                 Text(
                   '${a.enabled && !paused ? a.pageBlocked : 0} blocked on this page, '
                   '${a.totalBlocked} in total',
-                  style: t.textTheme.bodyMedium,
+                  style: t.textTheme.bodyMedium?.copyWith(
+                    color: t.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: Gap.md),
+                const Divider(),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Block ads and trackers'),
@@ -81,7 +101,7 @@ class AdblockSheet extends StatelessWidget {
                     a.lastUpdated == null
                         ? 'Built-in list for now. The full filter lists are downloading.'
                         : '${a.networkRuleCount} network rules from '
-                            '${a.enabledListCount} filter lists',
+                              '${a.enabledListCount} filter lists',
                   ),
                   value: a.enabled,
                   onChanged: a.setEnabled,
@@ -90,9 +110,13 @@ class AdblockSheet extends StatelessWidget {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text('Block on ${siteOf(host)}'),
-                    subtitle: const Text('Turn off if this site breaks or will not load'),
+                    subtitle: const Text(
+                      'Turn off if this site breaks or will not load',
+                    ),
                     value: a.enabled && !paused,
-                    onChanged: a.enabled ? (on) => a.setPaused(host, !on) : null,
+                    onChanged: a.enabled
+                        ? (on) => a.setPaused(host, !on)
+                        : null,
                   ),
               ],
             ),
@@ -130,7 +154,12 @@ class AdblockSettings extends StatelessWidget {
               onChanged: a.setEnabled,
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              padding: const EdgeInsets.fromLTRB(
+                Gap.lg,
+                Gap.md,
+                Gap.lg,
+                Gap.xs,
+              ),
               child: Text('Filter lists', style: t.textTheme.labelLarge),
             ),
             for (final l in a.lists)
@@ -140,10 +169,12 @@ class AdblockSettings extends StatelessWidget {
                 title: Text(l.name),
                 subtitle: Text(_listStatus(a, l.id)),
                 value: a.isListOn(l.id),
-                onChanged: a.updating ? null : (on) => a.setListOn(l.id, on ?? false),
+                onChanged: a.updating
+                    ? null
+                    : (on) => a.setListOn(l.id, on ?? false),
               ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, 0),
               child: OutlinedButton.icon(
                 onPressed: a.updating ? null : () => a.updateLists(force: true),
                 icon: a.updating
@@ -157,14 +188,16 @@ class AdblockSettings extends StatelessWidget {
             ),
             if (a.message != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.md, Gap.lg, 0),
                 child: Text(
                   a.message!,
-                  style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.error),
+                  style: t.textTheme.bodySmall?.copyWith(
+                    color: t.colorScheme.error,
+                  ),
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.md, Gap.lg, 0),
               child: Text(
                 'Lists update every ${AdblockService.maxAge.inDays} days. '
                 'Pause a site from the shield in the browser.',
@@ -173,7 +206,12 @@ class AdblockSettings extends StatelessWidget {
             ),
             if (paused.isNotEmpty) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                padding: const EdgeInsets.fromLTRB(
+                  Gap.lg,
+                  Gap.lg,
+                  Gap.lg,
+                  Gap.xs,
+                ),
                 child: Text('Paused on', style: t.textTheme.labelLarge),
               ),
               for (final h in paused)
