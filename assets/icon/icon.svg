@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#243052"/>
+      <stop offset="1" stop-color="#121A30"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#ink)"/>
+  <!-- Arrow: a chapter dropping into the open book -->
+  <path d="M512 150 L512 382" stroke="#E8A54B" stroke-width="76" stroke-linecap="round" fill="none"/>
+  <path d="M396 300 L512 416 L628 300" stroke="#E8A54B" stroke-width="76" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- Open book: two pages meeting at the spine -->
+  <path d="M496 488 C420 440 320 424 214 436 L214 760 C320 748 420 764 496 812 Z" fill="#F4E7CF"/>
+  <path d="M528 488 C604 440 704 424 810 436 L810 760 C704 748 604 764 528 812 Z" fill="#E3CFA8"/>
+  <!-- Page edge under the book -->
+  <path d="M214 800 C320 788 420 804 512 852 C604 804 704 788 810 800" stroke="#C99A55" stroke-width="22" stroke-linecap="round" fill="none"/>
+</svg>
