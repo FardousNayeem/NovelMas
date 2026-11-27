@@ -2,13 +2,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app_services.dart';
 import '../../core/log.dart';
 import '../../core/platform_caps.dart';
+import '../../core/system_open.dart';
 import '../../data/db/app_database.dart';
+import 'reader_keys.dart';
 import 'reader_theme.dart';
 
 /// Reads one volume PDF.
@@ -156,6 +159,12 @@ class _ReaderPageState extends State<ReaderPage> {
                       ),
                   ],
                 ),
+                if (SystemOpen.available)
+                  IconButton(
+                    icon: const Icon(Icons.open_in_new),
+                    tooltip: 'Open in system PDF viewer',
+                    onPressed: () => _openExternally(path),
+                  ),
                 IconButton(
                   icon: const Icon(Icons.ios_share),
                   tooltip: 'Export',
@@ -164,29 +173,33 @@ class _ReaderPageState extends State<ReaderPage> {
               ],
             )
           : null,
-      body: GestureDetector(
-        onTap: () => setState(() => _chromeVisible = !_chromeVisible),
-        child: PdfViewer.file(
-          path,
-          controller: _controller,
-          initialPageNumber: widget.volume.lastReadPage,
-          params: PdfViewerParams(
-            // The viewer keeps reporting for a frame or two after the reader
-            // is popped, closing mid-load used to land on a `setState` after
-            // dispose.
-            backgroundColor: _theme.backgroundColor,
-            pagePaintCallbacks: _theme.pagePainters,
-            onViewerReady: (document, controller) async {
-              if (!mounted) return;
-              setState(() => _pageCount = document.pages.length);
-              final chapter = widget.initialChapter;
-              if (chapter != null) await _jumpToChapter(chapter);
-            },
-            onPageChanged: (pageNumber) {
-              if (pageNumber == null || !mounted) return;
-              setState(() => _currentPage = pageNumber);
-              _savePosition(pageNumber);
-            },
+      body: Focus(
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: GestureDetector(
+          onTap: () => setState(() => _chromeVisible = !_chromeVisible),
+          child: PdfViewer.file(
+            path,
+            controller: _controller,
+            initialPageNumber: widget.volume.lastReadPage,
+            params: PdfViewerParams(
+              // The viewer keeps reporting for a frame or two after the reader
+              // is popped, closing mid-load used to land on a `setState` after
+              // dispose.
+              backgroundColor: _theme.backgroundColor,
+              pagePaintCallbacks: _theme.pagePainters,
+              onViewerReady: (document, controller) async {
+                if (!mounted) return;
+                setState(() => _pageCount = document.pages.length);
+                final chapter = widget.initialChapter;
+                if (chapter != null) await _jumpToChapter(chapter);
+              },
+              onPageChanged: (pageNumber) {
+                if (pageNumber == null || !mounted) return;
+                setState(() => _currentPage = pageNumber);
+                _savePosition(pageNumber);
+              },
+            ),
           ),
         ),
       ),
@@ -196,7 +209,10 @@ class _ReaderPageState extends State<ReaderPage> {
               child: Row(
                 children: [
                   const SizedBox(width: 8),
-                  Text('$_currentPage / $_pageCount'),
+                  Tooltip(
+                    message: 'Arrow keys turn pages. Home and End jump.',
+                    child: Text('$_currentPage / $_pageCount'),
+                  ),
                   Expanded(
                     child: Slider(
                       value: _currentPage.toDouble().clamp(
@@ -213,6 +229,28 @@ class _ReaderPageState extends State<ReaderPage> {
               ),
             )
           : null,
+    );
+  }
+
+  /// Page turns from the keyboard on desktop.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent || !_controller.isReady) {
+      return KeyEventResult.ignored;
+    }
+    final target = pageForKey(
+      event.logicalKey,
+      current: _currentPage,
+      count: _pageCount,
+    );
+    if (target == null) return KeyEventResult.ignored;
+    _controller.goToPage(pageNumber: target);
+    return KeyEventResult.handled;
+  }
+
+  Future<void> _openExternally(String path) async {
+    if (await SystemOpen.path(path) || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('No app on this system opened the PDF')),
     );
   }
 
