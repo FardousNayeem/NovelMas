@@ -128,14 +128,15 @@ Widget _libraryList() => Scaffold(
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        // Matches the padding LibraryPage gives its list.
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
           // A spread of states: partly done, finished, barely started, and one
           // with no listing yet.
           NovelTile(novel: _novel(1, 'The Ninth Lantern', 'Wen Ruoyu', 312), downloaded: 47),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           NovelTile(novel: _novel(2, 'Salt and Iron Chronicles', 'Bak Seon-u', 88), downloaded: 88),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           NovelTile(
             novel: _novel(
               3,
@@ -145,7 +146,7 @@ Widget _libraryList() => Scaffold(
             ),
             downloaded: 6,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           NovelTile(novel: _novel(4, 'Quiet Harbour', '', 0), downloaded: 0),
         ],
       ),
@@ -194,7 +195,7 @@ class _StyleSheet extends StatelessWidget {
             'waits three seconds before requesting the next one.',
             style: t.bodyMedium,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           Text('Body small, used for secondary metadata.', style: t.bodySmall),
           Text('LABEL SMALL', style: t.labelSmall),
           const SizedBox(height: 20),

@@ -4,100 +4,152 @@ import 'tokens.dart';
 
 /// Builds the light and dark themes from the tokens.
 ///
-/// The type scale is the main lever here. Stock Material sizes are tuned for
-/// generic product UI; a library of long titles needs tighter display sizes,
-/// a genuinely readable body size, and muted secondary text that stays legible
-/// without shouting.
+/// Every component is styled here, so a screen never needs a one-off border,
+/// colour or radius. The rules: one level of surface (cards are filled, not
+/// outlined), fields are filled with no resting border, and the accent only
+/// marks things you can act on or that are in progress.
 abstract final class AppTheme {
   /// Bundled with the app for PDF rendering, so the UI reuses it rather than
-  /// shipping a second family. The craft here is in the scale and colour, not
-  /// in picking a fashionable typeface — and a reading tool's chrome should be
-  /// quiet anyway.
+  /// shipping a second family.
   static const _family = 'NotoSans';
 
   static ThemeData light() => _build(
-        brightness: Brightness.light,
-        background: Tone.paper,
-        raised: Tone.paperRaised,
-        sunken: Tone.paperSunken,
-        line: Tone.paperLine,
-        ink: Tone.ink,
-        inkMuted: Tone.inkMuted,
-        accent: Tone.accent,
-        danger: Tone.danger,
-      );
+    brightness: Brightness.light,
+    background: Tone.paper,
+    raised: Tone.paperRaised,
+    field: Tone.paperField,
+    line: Tone.paperLine,
+    ink: Tone.ink,
+    inkMuted: Tone.inkMuted,
+    accent: Tone.accent,
+    onAccent: Tone.onAccent,
+    accentSoft: Tone.accentSoft,
+    onAccentSoft: Tone.onAccentSoft,
+    success: Tone.success,
+    danger: Tone.danger,
+  );
 
   static ThemeData dark() => _build(
-        brightness: Brightness.dark,
-        background: Tone.night,
-        raised: Tone.nightRaised,
-        sunken: Tone.nightSunken,
-        line: Tone.nightLine,
-        ink: Tone.nightInk,
-        inkMuted: Tone.nightInkMuted,
-        accent: Tone.accentDark,
-        danger: Tone.dangerDark,
-      );
+    brightness: Brightness.dark,
+    background: Tone.night,
+    raised: Tone.nightRaised,
+    field: Tone.nightField,
+    line: Tone.nightLine,
+    ink: Tone.nightInk,
+    inkMuted: Tone.nightInkMuted,
+    accent: Tone.accentDark,
+    onAccent: Tone.onAccentDark,
+    accentSoft: Tone.accentSoftDark,
+    onAccentSoft: Tone.onAccentSoftDark,
+    success: Tone.successDark,
+    danger: Tone.dangerDark,
+  );
 
   static ThemeData _build({
     required Brightness brightness,
     required Color background,
     required Color raised,
-    required Color sunken,
+    required Color field,
     required Color line,
     required Color ink,
     required Color inkMuted,
     required Color accent,
+    required Color onAccent,
+    required Color accentSoft,
+    required Color onAccentSoft,
+    required Color success,
     required Color danger,
   }) {
     final isDark = brightness == Brightness.dark;
-    final onAccent = isDark ? Tone.night : Colors.white;
 
     final scheme = ColorScheme(
       brightness: brightness,
       primary: accent,
       onPrimary: onAccent,
-      primaryContainer: isDark ? const Color(0xFF25382C) : const Color(0xFFDFEAE1),
-      onPrimaryContainer: isDark ? Tone.nightInk : const Color(0xFF1B2E21),
+      primaryContainer: accentSoft,
+      onPrimaryContainer: onAccentSoft,
       secondary: inkMuted,
       onSecondary: background,
-      secondaryContainer: sunken,
+      secondaryContainer: field,
       onSecondaryContainer: ink,
-      tertiary: isDark ? Tone.cautionDark : Tone.caution,
-      onTertiary: onAccent,
-      tertiaryContainer: isDark ? const Color(0xFF3A3020) : const Color(0xFFF3E9D4),
-      onTertiaryContainer: isDark ? Tone.nightInk : const Color(0xFF3A2E14),
+      tertiary: success,
+      onTertiary: isDark ? Tone.night : Colors.white,
+      tertiaryContainer: success.withValues(alpha: isDark ? 0.18 : 0.12),
+      onTertiaryContainer: ink,
       error: danger,
-      onError: onAccent,
-      errorContainer: isDark ? const Color(0xFF3B211E) : const Color(0xFFF6E1DE),
-      onErrorContainer: isDark ? Tone.nightInk : const Color(0xFF41190F),
+      onError: isDark ? Tone.night : Colors.white,
+      errorContainer: danger.withValues(alpha: isDark ? 0.18 : 0.10),
+      onErrorContainer: ink,
       surface: background,
       onSurface: ink,
       onSurfaceVariant: inkMuted,
+      surfaceDim: background,
+      surfaceBright: raised,
       surfaceContainerLowest: background,
-      surfaceContainerLow: background,
-      surfaceContainer: sunken,
-      surfaceContainerHigh: sunken,
-      surfaceContainerHighest: sunken,
+      surfaceContainerLow: raised,
+      surfaceContainer: field,
+      surfaceContainerHigh: field,
+      surfaceContainerHighest: field,
       outline: line,
       outlineVariant: line,
       inverseSurface: ink,
       onInverseSurface: background,
-      inversePrimary: accent,
+      inversePrimary: isDark ? Tone.accent : Tone.accentDark,
       shadow: Colors.black,
       scrim: Colors.black,
     );
 
     final text = _typography(ink, inkMuted);
+    final hover = ink.withValues(alpha: isDark ? 0.06 : 0.045);
+    final press = ink.withValues(alpha: isDark ? 0.10 : 0.08);
+
+    final controlShape = RoundedRectangleBorder(
+      borderRadius: Corner.controlRadius,
+    );
+    const controlPadding = EdgeInsets.symmetric(
+      horizontal: Gap.lg + 2,
+      vertical: Gap.md,
+    );
+    const controlSize = Size(64, 44);
+
+    OutlineInputBorder fieldBorder(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: Corner.controlRadius,
+          borderSide: BorderSide(color: color, width: width),
+        );
 
     return ThemeData(
       useMaterial3: true,
+      brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
       canvasColor: background,
       fontFamily: _family,
       textTheme: text,
       splashFactory: InkSparkle.splashFactory,
+      hoverColor: hover,
+      highlightColor: Colors.transparent,
+      splashColor: press,
+      focusColor: accent.withValues(alpha: 0.14),
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      extensions: [
+        StatusColors(
+          success: success,
+          warning: accent,
+          danger: danger,
+          idle: inkMuted,
+        ),
+      ],
+
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+        },
+      ),
 
       appBarTheme: AppBarTheme(
         backgroundColor: background,
@@ -106,61 +158,72 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: text.titleLarge,
+        titleSpacing: Gap.lg + 4,
+        titleTextStyle: text.headlineSmall,
+        actionsPadding: const EdgeInsets.only(right: Gap.sm),
       ),
 
-      // Cards earn their elevation or do not appear. Most grouping in this app
-      // is done with spacing and hairlines instead.
+      // Tiles are filled, never outlined. A filled tile on the page reads as
+      // one surface, and nothing inside it gets a second border.
       cardTheme: CardThemeData(
         color: raised,
         surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: Corner.cardRadius,
-          side: BorderSide(color: line),
-        ),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: Corner.cardRadius),
       ),
 
-      dividerTheme: DividerThemeData(
-        color: line,
-        thickness: 1,
-        space: 1,
-      ),
+      dividerTheme: DividerThemeData(color: line, thickness: 1, space: 1),
 
       listTileTheme: ListTileThemeData(
         iconColor: inkMuted,
         textColor: ink,
-        titleTextStyle: text.bodyLarge,
+        titleTextStyle: text.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
         subtitleTextStyle: text.bodySmall,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: Gap.lg,
-          vertical: Gap.xs,
-        ),
+        leadingAndTrailingTextStyle: text.labelMedium,
+        minVerticalPadding: Gap.md,
+        horizontalTitleGap: Gap.lg,
+        contentPadding: const EdgeInsets.symmetric(horizontal: Gap.lg + 4),
+        shape: RoundedRectangleBorder(borderRadius: Corner.controlRadius),
       ),
 
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: accent,
           foregroundColor: onAccent,
-          padding: const EdgeInsets.symmetric(
-            horizontal: Gap.xl,
-            vertical: Gap.md + 2,
-          ),
-          shape: RoundedRectangleBorder(borderRadius: Corner.smallRadius),
+          disabledBackgroundColor: field,
+          disabledForegroundColor: inkMuted,
+          minimumSize: controlSize,
+          padding: controlPadding,
+          shape: controlShape,
           textStyle: text.labelLarge,
         ),
       ),
 
+      // Secondary buttons are a soft fill rather than an outline, so a row
+      // of buttons never looks like a row of boxes.
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: ink,
-          side: BorderSide(color: line),
-          padding: const EdgeInsets.symmetric(
-            horizontal: Gap.lg,
-            vertical: Gap.md,
-          ),
-          shape: RoundedRectangleBorder(borderRadius: Corner.smallRadius),
+          backgroundColor: field,
+          side: BorderSide.none,
+          minimumSize: controlSize,
+          padding: controlPadding,
+          shape: controlShape,
+          textStyle: text.labelLarge,
+        ),
+      ),
+
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          foregroundColor: ink,
+          backgroundColor: field,
+          elevation: 0,
+          minimumSize: controlSize,
+          padding: controlPadding,
+          shape: controlShape,
           textStyle: text.labelLarge,
         ),
       ),
@@ -168,89 +231,154 @@ abstract final class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: accent,
+          minimumSize: const Size(48, 40),
+          padding: const EdgeInsets.symmetric(horizontal: Gap.md),
+          shape: controlShape,
           textStyle: text.labelLarge,
         ),
       ),
 
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(foregroundColor: inkMuted),
+        style: IconButton.styleFrom(
+          foregroundColor: inkMuted,
+          hoverColor: hover,
+          highlightColor: press,
+          shape: controlShape,
+        ),
+      ),
+
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          side: WidgetStatePropertyAll(BorderSide(color: line)),
+          shape: WidgetStatePropertyAll(controlShape),
+          textStyle: WidgetStatePropertyAll(text.labelMedium),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? accentSoft : null,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? onAccentSoft : ink,
+          ),
+        ),
+      ),
+
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: accent,
+        foregroundColor: onAccent,
+        elevation: 2,
+        focusElevation: 2,
+        hoverElevation: 4,
+        highlightElevation: 2,
+        extendedTextStyle: text.labelLarge,
+        shape: RoundedRectangleBorder(borderRadius: Corner.cardRadius),
       ),
 
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: sunken,
-        // Helper and hint text stay above WCAG AA against the filled field
-        // rather than fading into it.
+        fillColor: field,
+        hoverColor: hover,
+        isDense: false,
         hintStyle: text.bodyMedium?.copyWith(color: inkMuted),
         helperStyle: text.bodySmall,
         labelStyle: text.bodyMedium?.copyWith(color: inkMuted),
+        floatingLabelStyle: text.bodyMedium?.copyWith(color: accent),
+        prefixIconColor: inkMuted,
+        suffixIconColor: inkMuted,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: Gap.lg,
           vertical: Gap.md + 2,
         ),
-        border: OutlineInputBorder(
-          borderRadius: Corner.smallRadius,
-          borderSide: BorderSide(color: line),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: Corner.smallRadius,
-          borderSide: BorderSide(color: line),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: Corner.smallRadius,
-          borderSide: BorderSide(color: accent, width: 1.6),
-        ),
+        border: fieldBorder(Colors.transparent),
+        enabledBorder: fieldBorder(Colors.transparent),
+        disabledBorder: fieldBorder(Colors.transparent),
+        focusedBorder: fieldBorder(accent, 1.5),
+        errorBorder: fieldBorder(danger),
+        focusedErrorBorder: fieldBorder(danger, 1.5),
       ),
 
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: background,
+        backgroundColor: raised,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: scheme.primaryContainer,
+        indicatorColor: accentSoft,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: Corner.controlRadius,
+        ),
         elevation: 0,
-        height: 64,
-        labelTextStyle: WidgetStatePropertyAll(text.labelSmall),
+        height: 66,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (s) => IconThemeData(
+            color: s.contains(WidgetState.selected) ? onAccentSoft : inkMuted,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? text.labelSmall?.copyWith(color: ink)
+              : text.labelSmall,
+        ),
       ),
 
       navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: background,
-        indicatorColor: scheme.primaryContainer,
-        selectedIconTheme: IconThemeData(color: scheme.onPrimaryContainer),
+        backgroundColor: raised,
+        indicatorColor: accentSoft,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: Corner.controlRadius,
+        ),
+        selectedIconTheme: IconThemeData(color: onAccentSoft),
         unselectedIconTheme: IconThemeData(color: inkMuted),
         selectedLabelTextStyle: text.labelSmall?.copyWith(color: ink),
         unselectedLabelTextStyle: text.labelSmall,
+        groupAlignment: -0.9,
       ),
 
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: accent,
-        linearTrackColor: sunken,
-        linearMinHeight: 3,
+        linearTrackColor: field,
+        circularTrackColor: Colors.transparent,
+        linearMinHeight: 4,
+        borderRadius: BorderRadius.circular(Corner.pill),
       ),
 
       sliderTheme: SliderThemeData(
         activeTrackColor: accent,
-        inactiveTrackColor: sunken,
+        inactiveTrackColor: field,
         thumbColor: accent,
         overlayColor: accent.withValues(alpha: 0.12),
-        trackHeight: 3,
+        valueIndicatorColor: ink,
+        valueIndicatorTextStyle: text.labelMedium?.copyWith(color: background),
+        trackHeight: 4,
       ),
 
       snackBarTheme: SnackBarThemeData(
         backgroundColor: ink,
         contentTextStyle: text.bodyMedium?.copyWith(color: background),
+        actionTextColor: isDark ? Tone.accent : Tone.accentDark,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: Corner.smallRadius),
+        elevation: 2,
+        shape: RoundedRectangleBorder(borderRadius: Corner.controlRadius),
       ),
 
       dialogTheme: DialogThemeData(
         backgroundColor: raised,
         surfaceTintColor: Colors.transparent,
+        elevation: 6,
         shape: RoundedRectangleBorder(borderRadius: Corner.largeRadius),
         titleTextStyle: text.titleLarge,
+        contentTextStyle: text.bodyMedium,
+        actionsPadding: const EdgeInsets.fromLTRB(
+          Gap.xl,
+          0,
+          Gap.xl,
+          Gap.xl - 4,
+        ),
       ),
 
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: raised,
         surfaceTintColor: Colors.transparent,
+        modalBackgroundColor: raised,
+        showDragHandle: true,
+        dragHandleColor: line,
+        elevation: 6,
+        modalElevation: 6,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(Corner.large),
@@ -258,104 +386,175 @@ abstract final class AppTheme {
         ),
       ),
 
+      popupMenuTheme: PopupMenuThemeData(
+        color: raised,
+        surfaceTintColor: Colors.transparent,
+        elevation: 4,
+        textStyle: text.bodyMedium,
+        labelTextStyle: WidgetStatePropertyAll(text.bodyMedium),
+        shape: RoundedRectangleBorder(
+          borderRadius: Corner.controlRadius,
+          side: BorderSide(color: line),
+        ),
+      ),
+
+      menuTheme: MenuThemeData(
+        style: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(raised),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          elevation: const WidgetStatePropertyAll(4),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: Corner.controlRadius,
+              side: BorderSide(color: line),
+            ),
+          ),
+        ),
+      ),
+
+      tooltipTheme: TooltipThemeData(
+        waitDuration: const Duration(milliseconds: 500),
+        textStyle: text.labelSmall?.copyWith(color: background),
+        decoration: BoxDecoration(
+          color: ink.withValues(alpha: 0.92),
+          borderRadius: Corner.smallRadius,
+        ),
+      ),
+
       chipTheme: ChipThemeData(
-        backgroundColor: sunken,
-        side: BorderSide(color: line),
-        labelStyle: text.labelSmall,
+        backgroundColor: field,
+        selectedColor: accentSoft,
+        disabledColor: field,
+        side: BorderSide.none,
+        labelStyle: text.labelMedium?.copyWith(color: ink),
+        secondaryLabelStyle: text.labelMedium?.copyWith(color: onAccentSoft),
+        checkmarkColor: onAccentSoft,
+        iconTheme: IconThemeData(color: inkMuted, size: 16),
+        padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
         shape: RoundedRectangleBorder(borderRadius: Corner.smallRadius),
       ),
 
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? onAccent : raised,
+          (s) => s.contains(WidgetState.selected) ? onAccent : inkMuted,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? accent : sunken,
+          (s) => s.contains(WidgetState.selected) ? accent : field,
         ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? accent : line,
+        ),
+      ),
+
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? accent : Colors.transparent,
+        ),
+        checkColor: WidgetStatePropertyAll(onAccent),
+        side: BorderSide(color: inkMuted, width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
+
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? accent : inkMuted,
+        ),
+      ),
+
+      scrollbarTheme: ScrollbarThemeData(
+        thickness: const WidgetStatePropertyAll(6),
+        radius: const Radius.circular(Corner.pill),
+        thumbColor: WidgetStatePropertyAll(inkMuted.withValues(alpha: 0.35)),
+      ),
+
+      tabBarTheme: TabBarThemeData(
+        labelColor: ink,
+        unselectedLabelColor: inkMuted,
+        labelStyle: text.labelLarge,
+        unselectedLabelStyle: text.labelLarge,
+        indicatorColor: accent,
+        dividerColor: line,
+        indicatorSize: TabBarIndicatorSize.label,
+      ),
+
+      badgeTheme: BadgeThemeData(
+        backgroundColor: accent,
+        textColor: onAccent,
+        textStyle: text.labelSmall,
       ),
     );
   }
 
-  /// Tighter tracking on display sizes, a comfortable 1.5 line height on body
-  /// copy, and secondary text that is muted but still passes AA.
+  /// Tight tracking on large sizes, a comfortable line height on body copy,
+  /// and muted secondary text that still passes AA.
   ///
-  /// Every style names the family explicitly. `ThemeData.fontFamily` is applied
-  /// to `textTheme` only — component themes that are handed a `TextStyle`
-  /// directly (app bar titles, button labels, chip labels) never see it, and
-  /// would otherwise render in the platform font while body copy used Noto.
-  static TextTheme _typography(Color ink, Color muted) => _applyFamily(
-        TextTheme(
-        displaySmall: TextStyle(
-          fontSize: 30,
-          height: 1.15,
-          letterSpacing: -0.6,
-          fontWeight: FontWeight.w600,
-          color: ink,
-        ),
-        headlineMedium: TextStyle(
-          fontSize: 24,
-          height: 1.2,
-          letterSpacing: -0.4,
-          fontWeight: FontWeight.w600,
-          color: ink,
-        ),
-        headlineSmall: TextStyle(
-          fontSize: 20,
-          height: 1.25,
-          letterSpacing: -0.3,
-          fontWeight: FontWeight.w600,
-          color: ink,
-        ),
-        titleLarge: TextStyle(
-          fontSize: 17,
-          height: 1.3,
-          letterSpacing: -0.2,
-          fontWeight: FontWeight.w600,
-          color: ink,
-        ),
-        titleMedium: TextStyle(
-          fontSize: 15,
-          height: 1.35,
-          letterSpacing: -0.1,
-          fontWeight: FontWeight.w600,
-          color: ink,
-        ),
-        bodyLarge: TextStyle(
-          fontSize: 15,
-          height: 1.45,
-          color: ink,
-        ),
-        bodyMedium: TextStyle(
-          fontSize: 14,
-          height: 1.5,
-          color: ink,
-        ),
-        bodySmall: TextStyle(
-          fontSize: 13,
-          height: 1.45,
-          color: muted,
-        ),
-        labelLarge: const TextStyle(
-          fontSize: 14,
-          height: 1.2,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.1,
-        ),
-        labelMedium: TextStyle(
-          fontSize: 12.5,
-          height: 1.2,
-          fontWeight: FontWeight.w500,
-          color: muted,
-        ),
-          labelSmall: TextStyle(
-            fontSize: 12,
-            height: 1.25,
-            fontWeight: FontWeight.w500,
-            color: muted,
-          ),
-        ),
-      );
-
-  static TextTheme _applyFamily(TextTheme base) =>
-      base.apply(fontFamily: _family);
+  /// `ThemeData.fontFamily` reaches `textTheme` only. Component themes that
+  /// get a `TextStyle` directly (app bar titles, button labels, chip labels)
+  /// never see it, so the family is applied to every style here.
+  static TextTheme _typography(Color ink, Color muted) => TextTheme(
+    displaySmall: TextStyle(
+      fontSize: 32,
+      height: 1.12,
+      letterSpacing: -0.8,
+      fontWeight: FontWeight.w700,
+      color: ink,
+    ),
+    headlineMedium: TextStyle(
+      fontSize: 26,
+      height: 1.18,
+      letterSpacing: -0.6,
+      fontWeight: FontWeight.w700,
+      color: ink,
+    ),
+    headlineSmall: TextStyle(
+      fontSize: 22,
+      height: 1.22,
+      letterSpacing: -0.45,
+      fontWeight: FontWeight.w700,
+      color: ink,
+    ),
+    titleLarge: TextStyle(
+      fontSize: 18,
+      height: 1.3,
+      letterSpacing: -0.25,
+      fontWeight: FontWeight.w600,
+      color: ink,
+    ),
+    titleMedium: TextStyle(
+      fontSize: 15.5,
+      height: 1.35,
+      letterSpacing: -0.15,
+      fontWeight: FontWeight.w600,
+      color: ink,
+    ),
+    titleSmall: TextStyle(
+      fontSize: 14,
+      height: 1.35,
+      letterSpacing: -0.05,
+      fontWeight: FontWeight.w600,
+      color: ink,
+    ),
+    bodyLarge: TextStyle(fontSize: 15, height: 1.45, color: ink),
+    bodyMedium: TextStyle(fontSize: 14, height: 1.5, color: ink),
+    bodySmall: TextStyle(fontSize: 13, height: 1.45, color: muted),
+    labelLarge: const TextStyle(
+      fontSize: 14,
+      height: 1.2,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.05,
+    ),
+    labelMedium: TextStyle(
+      fontSize: 12.5,
+      height: 1.25,
+      fontWeight: FontWeight.w500,
+      color: muted,
+    ),
+    labelSmall: TextStyle(
+      fontSize: 11.5,
+      height: 1.3,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0.15,
+      color: muted,
+    ),
+  ).apply(fontFamily: _family);
 }
