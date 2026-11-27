@@ -6,6 +6,7 @@ import '../../app_services.dart';
 import '../../core/log.dart';
 import 'browser_engine.dart';
 import 'dark_web.dart';
+import 'eager_images.dart';
 
 /// The Linux browse surface: a Chromium rendered off-screen by CEF and
 /// composed into the widget tree as a texture.
@@ -160,14 +161,18 @@ try {
   /// blocker's generic rules go in at load start too.
   cef.InjectUserScripts _userScripts(String dark) {
     final scripts = cef.InjectUserScripts()
-      ..add(cef.UserScript(dark, cef.ScriptInjectTime.LOAD_START));
+      ..add(cef.UserScript(dark, cef.ScriptInjectTime.LOAD_START))
+      ..add(cef.UserScript(EagerImages.script, cef.ScriptInjectTime.LOAD_START));
     final generic = _adblock.wrappedScriptFor('');
     if (generic != null) {
       scripts
         ..add(cef.UserScript(_channelShim, cef.ScriptInjectTime.LOAD_START))
         ..add(cef.UserScript(generic, cef.ScriptInjectTime.LOAD_START));
     }
-    return scripts..add(cef.UserScript(dark, cef.ScriptInjectTime.LOAD_END));
+    return scripts
+      ..add(cef.UserScript(dark, cef.ScriptInjectTime.LOAD_END))
+      // Again at load end: a load-start run can land on the outgoing page.
+      ..add(cef.UserScript(EagerImages.script, cef.ScriptInjectTime.LOAD_END));
   }
 
   @override

@@ -6,6 +6,7 @@ import '../../app_services.dart';
 import '../../core/log.dart';
 import 'browser_engine.dart';
 import 'dark_web.dart';
+import 'eager_images.dart';
 
 /// The mobile browse surface: the system WebView, through `webview_flutter`.
 ///
@@ -78,6 +79,7 @@ class _SystemBrowserViewState extends State<SystemBrowserView> {
             // script here, so a site that themes before first paint may flash
             // light before settling.
             _applyDarkPreference();
+            _applyEagerImages();
           },
           onUrlChange: (change) {
             final url = change.url;
@@ -90,6 +92,7 @@ class _SystemBrowserViewState extends State<SystemBrowserView> {
             widget.onUrlChanged(Uri.tryParse(url));
             // Again, in case a framework replaced the document in between.
             await _applyDarkPreference();
+            await _applyEagerImages();
             // The script skips itself if onPageStarted already ran it.
             await _applyAdblock(url);
             // Cloudflare binds cf_clearance to the user agent that solved the
@@ -117,6 +120,14 @@ class _SystemBrowserViewState extends State<SystemBrowserView> {
     } catch (e) {
       // A theming preference is never worth failing a page load over.
       Log.warn('webview', 'Could not apply the dark preference', e);
+    }
+  }
+
+  Future<void> _applyEagerImages() async {
+    try {
+      await _controller.runJavaScript(EagerImages.script);
+    } catch (e) {
+      Log.warn('webview', 'Could not make lazy images load', e);
     }
   }
 
