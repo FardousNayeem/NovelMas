@@ -30,6 +30,10 @@ abstract class BrowserEngine {
 
   Future<void> reload();
 
+  /// Steps through the page history, like a browser's arrows.
+  Future<void> goBack();
+  Future<void> goForward();
+
   /// The DOM as it currently stands, scripts already run.
   ///
   /// This is the whole reason browsing beats fetching: on a single-page app a
@@ -92,6 +96,12 @@ class CefEngine extends _BaseEngine {
 
   @override
   Future<void> reload() => _controller.reload();
+
+  @override
+  Future<void> goBack() => _controller.goBack();
+
+  @override
+  Future<void> goForward() => _controller.goForward();
 
   /// Asked of the page rather than taken from the last event, because
   /// `evaluateJavascript` runs in the main frame and an iframe cannot answer
@@ -198,6 +208,12 @@ class SystemWebViewEngine extends _BaseEngine {
 
   @override
   Future<void> reload() => _controller.reload();
+
+  @override
+  Future<void> goBack() => _controller.goBack();
+
+  @override
+  Future<void> goForward() => _controller.goForward();
 
   @override
   Future<Uri?> currentUrl() async {

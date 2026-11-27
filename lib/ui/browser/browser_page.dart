@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../app_services.dart';
@@ -43,6 +44,7 @@ class _BrowserPageState extends State<BrowserPage> {
   BrowserEngine? _engine;
 
   final _urlBar = TextEditingController();
+  final _urlFocus = FocusNode();
 
   double _progress = 0;
   Uri? _current;
@@ -67,6 +69,7 @@ class _BrowserPageState extends State<BrowserPage> {
   @override
   void dispose() {
     _urlBar.dispose();
+    _urlFocus.dispose();
     super.dispose();
   }
 
@@ -75,19 +78,85 @@ class _BrowserPageState extends State<BrowserPage> {
     final theme = Theme.of(context);
     final home = _sources.dedicated.first.homeUrl;
 
+    // Back and forward only fit beside the address bar on a wide window.
+    // A phone has its own back gesture, and the shortcuts work everywhere.
+    final wide = MediaQuery.sizeOf(context).width >= 600;
+
+    return CallbackShortcuts(
+      bindings: _shortcuts,
+      child: Focus(autofocus: true, child: _scaffold(theme, home, wide)),
+    );
+  }
+
+  /// Keyboard shortcuts as in a desktop browser.
+  Map<ShortcutActivator, VoidCallback> get _shortcuts => {
+    const SingleActivator(LogicalKeyboardKey.keyL, control: true): _focusUrl,
+    const SingleActivator(LogicalKeyboardKey.keyL, meta: true): _focusUrl,
+    const SingleActivator(LogicalKeyboardKey.f5): _reload,
+    const SingleActivator(LogicalKeyboardKey.keyR, control: true): _reload,
+    const SingleActivator(LogicalKeyboardKey.keyR, meta: true): _reload,
+    const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): _back,
+    const SingleActivator(LogicalKeyboardKey.arrowRight, alt: true): _forward,
+  };
+
+  void _focusUrl() {
+    _urlFocus.requestFocus();
+    _urlBar.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _urlBar.text.length,
+    );
+  }
+
+  void _reload() => _engine?.reload();
+  void _back() => _engine?.goBack();
+  void _forward() => _engine?.goForward();
+
+  Future<void> _copyLink() async {
+    final link = _current?.toString() ?? _urlBar.text.trim();
+    if (link.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: link));
+    if (mounted) _say('Link copied');
+  }
+
+  Widget _scaffold(ThemeData theme, Uri home, bool wide) {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: _barHeight,
         titleSpacing: 0,
-        leadingWidth: _barHeight,
-        leading: Center(
-          child: IconButton(
-            tooltip: 'Reload page',
-            onPressed: () => _engine?.reload(),
-            icon: const Icon(Icons.refresh),
-          ),
+        leadingWidth: wide ? _barHeight + 2 * 44 : _barHeight,
+        leading: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            if (wide) ...[
+              IconButton(
+                tooltip: 'Back (Alt+Left)',
+                onPressed: _back,
+                icon: const Icon(Icons.arrow_back),
+              ),
+              IconButton(
+                tooltip: 'Forward (Alt+Right)',
+                onPressed: _forward,
+                icon: const Icon(Icons.arrow_forward),
+              ),
+            ],
+            SizedBox(
+              width: _barHeight,
+              child: Center(
+                child: IconButton(
+                  tooltip: 'Reload page (F5)',
+                  onPressed: _reload,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ),
+            ),
+          ],
         ),
-        title: _UrlBar(controller: _urlBar, onSubmit: _go),
+        title: _UrlBar(
+          controller: _urlBar,
+          focusNode: _urlFocus,
+          onSubmit: _go,
+          onCopy: _copyLink,
+        ),
         actions: [
           const SizedBox(width: Gap.sm),
           SiteThemeButton(host: _current?.host ?? ''),
@@ -307,10 +376,17 @@ class _BrowserPageState extends State<BrowserPage> {
 }
 
 class _UrlBar extends StatelessWidget {
-  const _UrlBar({required this.controller, required this.onSubmit});
+  const _UrlBar({
+    required this.controller,
+    required this.focusNode,
+    required this.onSubmit,
+    required this.onCopy,
+  });
 
   final TextEditingController controller;
+  final FocusNode focusNode;
   final ValueChanged<String> onSubmit;
+  final VoidCallback onCopy;
 
   @override
   Widget build(BuildContext context) {
@@ -326,6 +402,7 @@ class _UrlBar extends StatelessWidget {
       height: 40,
       child: TextField(
         controller: controller,
+        focusNode: focusNode,
         onSubmitted: onSubmit,
         keyboardType: TextInputType.url,
         textInputAction: TextInputAction.go,
@@ -334,7 +411,9 @@ class _UrlBar extends StatelessWidget {
         textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
           isDense: true,
-          hintText: 'Search or paste a link',
+          hintText: PlatformCaps.usesCef
+              ? 'Search or paste a link (Ctrl+L)'
+              : 'Search or paste a link',
           contentPadding: const EdgeInsets.symmetric(horizontal: Gap.lg),
           prefixIcon: Icon(
             Icons.lock_outline,
@@ -342,6 +421,11 @@ class _UrlBar extends StatelessWidget {
             color: theme.colorScheme.onSurfaceVariant,
           ),
           prefixIconConstraints: const BoxConstraints(minWidth: 40),
+          suffixIcon: IconButton(
+            tooltip: 'Copy link',
+            onPressed: onCopy,
+            icon: const Icon(Icons.content_copy, size: 16),
+          ),
           border: border(Colors.transparent),
           enabledBorder: border(Colors.transparent),
           focusedBorder: border(theme.colorScheme.primary, 1.5),
