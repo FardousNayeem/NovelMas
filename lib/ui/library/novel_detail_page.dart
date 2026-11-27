@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../app_services.dart';
+import '../../core/app_paths.dart';
+import '../../core/system_open.dart';
 import '../../data/db/app_database.dart';
 import '../common/section_header.dart';
 import '../controllers/library_controller.dart';
@@ -55,13 +58,25 @@ class _NovelDetailPageState extends State<NovelDetailPage> {
           ),
           PopupMenuButton<String>(
             onSelected: (value) => _menu(value, novel),
-            itemBuilder: (_) => const [
-              PopupMenuItem(
+            itemBuilder: (_) => [
+              if (SystemOpen.available)
+                const PopupMenuItem(
+                  value: 'open-folder',
+                  child: Text('Open PDF folder'),
+                ),
+              const PopupMenuItem(
+                value: 'copy-link',
+                child: Text('Copy novel link'),
+              ),
+              const PopupMenuItem(
                 value: 'volume-size',
                 child: Text('Chapters per volume…'),
               ),
-              PopupMenuItem(value: 'rebuild', child: Text('Rebuild all PDFs')),
-              PopupMenuItem(
+              const PopupMenuItem(
+                value: 'rebuild',
+                child: Text('Rebuild all PDFs'),
+              ),
+              const PopupMenuItem(
                 value: 'delete',
                 child: Text('Remove from library'),
               ),
@@ -173,6 +188,24 @@ class _NovelDetailPageState extends State<NovelDetailPage> {
 
   Future<void> _menu(String value, NovelRow novel) async {
     switch (value) {
+      case 'open-folder':
+        final opened =
+            novel.folderName.isNotEmpty &&
+            await SystemOpen.path(
+              AppPaths.instance.novelDir(novel.folderName).path,
+            );
+        if (!mounted || opened) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('No PDFs on disk yet')));
+
+      case 'copy-link':
+        await Clipboard.setData(ClipboardData(text: novel.url));
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Link copied')));
+
       case 'volume-size':
         final size = await showDialog<int>(
           context: context,
