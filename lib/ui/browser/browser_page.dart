@@ -164,8 +164,12 @@ class _BrowserPageState extends State<BrowserPage> {
     );
   }
 
+  /// The rule count is part of it because on desktop the ad block script is
+  /// fixed when the view is made, and on first run that happens before the
+  /// filter lists have downloaded. The page reloads once when they arrive.
   int get _viewKey => Object.hash(
         AppServices.instance.adblock.version,
+        AppServices.instance.adblock.networkRuleCount,
         AppServices.instance.settings.darkenSites,
         AppServices.instance.settings.siteThemesChanged.value,
       );
