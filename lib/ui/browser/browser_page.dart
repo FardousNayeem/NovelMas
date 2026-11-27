@@ -192,30 +192,61 @@ class _BrowserPageState extends State<BrowserPage> {
       ),
       floatingActionButton: _match == null
           ? null
-          : FloatingActionButton.extended(
-              onPressed: _working ? null : _grab,
-              icon: _working
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(_isGeneric ? Icons.auto_fix_high : Icons.download),
-              // A recognised site is a promise. An unknown one is an attempt.
-              // Saying so up front beats a confident button that fails.
-              label: Text(
-                _working
-                    ? 'Reading…'
-                    : _isGeneric
-                    ? 'Try this page'
-                    : 'Get chapters',
-              ),
-              backgroundColor: _isGeneric
-                  ? theme.colorScheme.secondaryContainer
-                  : theme.colorScheme.primary,
-              foregroundColor: _isGeneric
-                  ? theme.colorScheme.onSecondaryContainer
-                  : theme.colorScheme.onPrimary,
+          : Builder(
+              builder: (context) {
+                final foreground = _isGeneric
+                    ? theme.colorScheme.onSecondaryContainer
+                    : theme.colorScheme.onPrimary;
+                return FloatingActionButton.extended(
+                  onPressed: _working ? null : _grab,
+                  backgroundColor: _isGeneric
+                      ? theme.colorScheme.secondaryContainer
+                      : theme.colorScheme.primary,
+                  foregroundColor: foreground,
+                  // Icon and text share one fixed-width row, so the button
+                  // keeps its size and stays centred when it switches to the
+                  // spinner while reading.
+                  label: SizedBox(
+                    width: 148,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        SizedBox.square(
+                          dimension: 20,
+                          child: Center(
+                            child: _working
+                                ? SizedBox.square(
+                                    dimension: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: foreground,
+                                    ),
+                                  )
+                                : Icon(
+                                    _isGeneric
+                                        ? Icons.auto_fix_high
+                                        : Icons.download,
+                                    size: 20,
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        // A recognised site is a promise. An unknown one is an
+                        // attempt. Saying so up front beats a confident button
+                        // that fails.
+                        Text(
+                          _working
+                              ? 'Reading…'
+                              : _isGeneric
+                              ? 'Try this page'
+                              : 'Get chapters',
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
     );
   }
