@@ -9,6 +9,7 @@ import '../net/http_service.dart';
 import 'challenge_detector.dart';
 import 'content_cleaner.dart';
 import 'novel_source.dart';
+import 'wtrlab_reader.dart';
 
 /// wtr-lab.
 ///
@@ -267,10 +268,18 @@ class WtrLabSource extends NovelSource {
       throw _readerFailure(payload, ref);
     }
 
-    final inner = _asMap(_asMap(payload['data'])?['data']);
-    final bodyLines = inner?['body'];
+    // Older responses carry the text inline. Current ones carry a signed
+    // content URL instead, and the text is one more request away.
+    var inner = WtrLabReader.chapterData(payload);
+    var paragraphs =
+        inner == null ? const <String>[] : WtrLabReader.paragraphs(inner);
+    final contentUrl = WtrLabReader.contentUrl(payload);
+    if (paragraphs.isEmpty && contentUrl != null) {
+      inner = await _fetchContent(contentUrl, ref, novel);
+      paragraphs = inner == null ? const [] : WtrLabReader.paragraphs(inner);
+    }
 
-    if (bodyLines is! List || bodyLines.isEmpty) {
+    if (paragraphs.isEmpty) {
       // A translation job that has not finished yet reports success with an
       // empty body. Worth retrying later rather than marking failed forever.
       final tasks = payload['tasks'];
@@ -279,16 +288,19 @@ class WtrLabSource extends NovelSource {
           'Translation still running for this chapter',
         );
       }
+      Log.warn(
+        'wtrlab',
+        'Chapter ${ref.position} had no text. Reader keys: '
+            '${payload.keys.join(', ')}',
+      );
       throw const ParseFailure('Chapter body was empty');
     }
 
-    final html = ContentCleaner.fromParagraphs(
-      bodyLines.map((line) => line?.toString() ?? ''),
-    );
+    final html = ContentCleaner.fromParagraphs(paragraphs);
     final length = ContentCleaner.textLength(html);
     if (length == 0) throw const ParseFailure('Chapter body was empty');
 
-    final title = (inner?['title'] as String?)?.trim();
+    final title = WtrLabReader.title(inner);
     final chapterMeta = _asMap(payload['chapter']);
     final metaTitle = (chapterMeta?['title'] as String?)?.trim();
 
@@ -301,6 +313,34 @@ class WtrLabSource extends NovelSource {
       bodyHtml: html,
       charCount: length,
     );
+  }
+
+  /// Follows the reader's signed content URL to the chapter text.
+  Future<Map<String, dynamic>?> _fetchContent(
+    Uri url,
+    SourceChapterRef ref,
+    SourceNovel novel,
+  ) async {
+    final response = await _http.send<dynamic>(
+      () => RequestOptions(
+        baseUrl: '',
+        path: url.toString(),
+        method: 'GET',
+        responseType: ResponseType.json,
+        headers: {
+          'Accept': 'application/json',
+          'Referer': ref.url ?? novel.url,
+        },
+      ),
+    );
+    final payload = _asMap(response.data);
+    if (payload == null) {
+      throw const ParseFailure('Chapter content URL returned no JSON');
+    }
+    if (payload['success'] == false) {
+      throw _readerFailure(payload, ref);
+    }
+    return WtrLabReader.chapterData(payload);
   }
 
   SourceFailure _readerFailure(
