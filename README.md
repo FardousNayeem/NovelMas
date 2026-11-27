@@ -1,4 +1,4 @@
-# NovelMas
+# <img src="assets/icon/icon.svg" alt="" width="96" align="center"> NovelMas
 
 Offline novel downloader, PDF builder and reader for **Royal Road** and
 **wtr-lab**.
@@ -10,6 +10,23 @@ Point it at a novel's page, pick a chapter range, and it fetches chapters
 **one at a time with a deliberate gap between them**, stores the prose locally,
 and builds it into volume PDFs with a linked contents page and real PDF
 bookmarks. A built-in reader opens those and remembers your place.
+
+## Screenshots
+
+<img src="docs/screenshots/browse.webp" alt="Browse tab on a novel page" width="100%">
+
+*Browse tab on a novel page*
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/downloads.webp" alt="Downloads" width="100%"><br>Downloads</td>
+    <td width="50%"><img src="docs/screenshots/settings.webp" alt="Settings" width="100%"><br>Settings</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/ad-blocker.webp" alt="Ad blocker sheet" width="100%"><br>Ad blocker sheet</td>
+    <td width="50%"></td>
+  </tr>
+</table>
 
 ---
 
