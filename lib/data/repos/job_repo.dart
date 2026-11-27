@@ -108,6 +108,23 @@ class JobRepo {
         ))
       .go();
 
+  /// Moves every job in [from] to [to] in one write. Returns how many moved.
+  ///
+  /// Backs the Pause all and Resume all buttons. The running job is left to
+  /// the queue, which pauses it between chapters so no fetch is cut short.
+  Future<int> moveAll(Set<JobStatus> from, JobStatus to) {
+    if (from.isEmpty) return Future.value(0);
+    return (_db.update(_db.jobs)..where((j) => j.status.isInValues(from)))
+        .write(
+      JobsCompanion(
+        status: Value(to),
+        blocker: const Value(JobBlocker.none),
+        blockerUrl: const Value(null),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
   /// Any job left `running` when the process died is not actually running.
   /// Called at startup so the UI does not show a phantom active download.
   Future<void> recoverInterrupted() async {
@@ -116,7 +133,7 @@ class JobRepo {
         .write(
       JobsCompanion(
         status: const Value(JobStatus.paused),
-        lastError: const Value('Interrupted — resume to continue'),
+        lastError: const Value('Interrupted, resume to continue'),
         updatedAt: Value(DateTime.now()),
       ),
     );

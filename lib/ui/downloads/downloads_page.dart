@@ -23,11 +23,35 @@ class DownloadsPage extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Downloads'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.cleaning_services_outlined),
-            tooltip: 'Clear finished',
-            onPressed: controller.clearFinished,
+          Obx(
+            () => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.pause_circle_outline),
+                  tooltip: 'Pause all',
+                  onPressed: controller.hasPausable
+                      ? () => _bulk(context, controller.pauseAll(), 'Paused')
+                      : null,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.play_circle_outline),
+                  tooltip: 'Resume all and retry failed',
+                  onPressed: controller.hasResumable
+                      ? () => _bulk(context, controller.resumeAll(), 'Requeued')
+                      : null,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.cleaning_services_outlined),
+                  tooltip: 'Clear finished',
+                  onPressed: controller.hasFinished
+                      ? controller.clearFinished
+                      : null,
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: Gap.xs),
         ],
       ),
       body: Obx(() {
@@ -66,6 +90,18 @@ class DownloadsPage extends StatelessWidget {
       }),
     );
   }
+}
+
+Future<void> _bulk(
+  BuildContext context,
+  Future<int> action,
+  String verb,
+) async {
+  final count = await action;
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text('$verb $count job${count == 1 ? '' : 's'}')),
+  );
 }
 
 class _ActiveCard extends StatelessWidget {

@@ -75,6 +75,43 @@ class DownloadsController extends GetxController {
 
   Future<void> remove(JobRow job) => _services.jobs.deleteJob(job.id);
 
+  /// Holds every waiting job and stops the running one after its current
+  /// chapter. Returns how many jobs were paused.
+  Future<int> pauseAll() async {
+    final waiting = await _services.jobs.moveAll({
+      JobStatus.queued,
+    }, JobStatus.paused);
+    final running = _services.queue.isRunning;
+    if (running) _services.queue.pause();
+    return waiting + (running ? 1 : 0);
+  }
+
+  /// Requeues paused and failed jobs, which doubles as retry for the failed
+  /// ones. Returns how many were requeued.
+  Future<int> resumeAll() async {
+    final moved = await _services.jobs.moveAll({
+      JobStatus.paused,
+      JobStatus.failed,
+    }, JobStatus.queued);
+    if (moved > 0) {
+      blocked.value = null;
+      _services.queue.ensureRunning();
+    }
+    return moved;
+  }
+
+  bool get hasPausable => jobs.any(
+    (j) => j.status == JobStatus.queued || j.status == JobStatus.running,
+  );
+
+  bool get hasResumable => jobs.any(
+    (j) => j.status == JobStatus.paused || j.status == JobStatus.failed,
+  );
+
+  bool get hasFinished => jobs.any(
+    (j) => j.status == JobStatus.completed || j.status == JobStatus.cancelled,
+  );
+
   Future<void> clearFinished() => _services.jobs.clearFinished();
 
   void dismissBlocker() => blocked.value = null;
