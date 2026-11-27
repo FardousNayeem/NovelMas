@@ -109,7 +109,10 @@ class _SystemBrowserViewState extends State<SystemBrowserView> {
   Future<void> _applyDarkPreference() async {
     try {
       await _controller.runJavaScript(
-        DarkWeb.script(darken: AppServices.instance.settings.darkenSites),
+        DarkWeb.script(
+          darken: AppServices.instance.settings.darkenSites,
+          siteModes: AppServices.instance.settings.siteThemes,
+        ),
       );
     } catch (e) {
       // A theming preference is never worth failing a page load over.

@@ -70,6 +70,7 @@ try {
   Future<void> _start() async {
     final dark = DarkWeb.script(
       darken: AppServices.instance.settings.darkenSites,
+        siteModes: AppServices.instance.settings.siteThemes,
     );
     final controller = cef.WebviewManager().createWebView(
       loading: const Center(child: CircularProgressIndicator()),

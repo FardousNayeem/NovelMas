@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Makes browsed pages dark.
 ///
 /// Two steps, gentlest first:
@@ -20,12 +22,39 @@
 ///
 /// [darken] false keeps step 1 only, for anyone who prefers sites exactly as
 /// their authors made them.
+///
+/// [siteModes] holds the choice made with the browser's dark/light button,
+/// keyed by site (`royalroad.com`). `light` leaves that site untouched,
+/// `dark` asks and darkens whatever [darken] says. Sites not listed follow
+/// [darken].
 abstract final class DarkWeb {
-  static String script({required bool darken}) => '''
+  static String script({
+    required bool darken,
+    Map<String, String> siteModes = const {},
+  }) =>
+      '''
 (function () {
   var DARKEN = $darken;
+  var MODES = ${jsonEncode(siteModes)};
+$_siteMode
 $_body
 })();
+''';
+
+  /// Picks the mode for the site in the address bar, also inside its frames.
+  static const _siteMode = r'''
+  var siteOf = function (host) {
+    var l = String(host || '').toLowerCase().split('.');
+    if (l.length <= 2) return l.join('.');
+    var sld = l[l.length - 2];
+    var three = sld.length <= 3 && ['co', 'com', 'net', 'org', 'gov', 'ac', 'edu', 'or', 'ne', 'go'].indexOf(sld) !== -1;
+    return l.slice(l.length - (three ? 3 : 2)).join('.');
+  };
+  var topHost = location.hostname;
+  try { topHost = window.top.location.hostname; } catch (e) {}
+  var mode = MODES[siteOf(topHost)];
+  if (mode === 'light') return;
+  if (mode === 'dark') DARKEN = true;
 ''';
 
   static const _body = r'''

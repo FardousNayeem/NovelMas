@@ -11,6 +11,7 @@ import '../controllers/library_controller.dart';
 import '../library/download_range_sheet.dart';
 import '../theme/tokens.dart';
 import 'adblock_shield.dart';
+import 'site_theme_button.dart';
 import 'browser_engine.dart';
 import 'cef_browser_view.dart';
 import 'system_browser_view.dart';
@@ -77,7 +78,10 @@ class _BrowserPageState extends State<BrowserPage> {
           controller: _urlBar,
           onSubmit: _go,
         ),
-        actions: [AdblockShieldButton(host: _current?.host ?? '')],
+        actions: [
+          SiteThemeButton(host: _current?.host ?? ''),
+          AdblockShieldButton(host: _current?.host ?? ''),
+        ],
         bottom: _progress > 0 && _progress < 1
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(2),
@@ -95,6 +99,7 @@ class _BrowserPageState extends State<BrowserPage> {
             child: ListenableBuilder(
               listenable: Listenable.merge([
                 AppServices.instance.settings.darkenSitesChanged,
+                AppServices.instance.settings.siteThemesChanged,
                 AppServices.instance.adblock,
               ]),
               builder: (context, _) => _browser(home),
@@ -162,6 +167,7 @@ class _BrowserPageState extends State<BrowserPage> {
   int get _viewKey => Object.hash(
         AppServices.instance.adblock.version,
         AppServices.instance.settings.darkenSites,
+        AppServices.instance.settings.siteThemesChanged.value,
       );
 
   void _onUrlChanged(Uri? url) {

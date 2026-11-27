@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../db/app_database.dart';
@@ -19,6 +21,7 @@ class SettingsRepo {
   static const _keyReaderTheme = 'reader.theme';
   static const _keyAdblock = 'browser.adblock';
   static const _keyDarkenSites = 'browser.darkenSites';
+  static const _keySiteThemes = 'browser.siteThemes';
 
   /// Three seconds of idle time between one chapter finishing and the next
   /// request going out. Both sites sit behind Cloudflare and a tight loop is
@@ -111,4 +114,25 @@ class SettingsRepo {
   /// Lets the browser tab, which stays alive in the background, rebuild its
   /// view when [darkenSites] changes.
   late final darkenSitesChanged = ValueNotifier<bool>(darkenSites);
+
+  /// Dark or light chosen per site with the browser's toolbar button, as
+  /// `{site: 'dark' | 'light'}`.
+  Map<String, String> get siteThemes {
+    try {
+      final raw = _cache[_keySiteThemes];
+      if (raw == null) return const {};
+      return (jsonDecode(raw) as Map).map((k, v) => MapEntry('$k', '$v'));
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<void> setSiteTheme(String site, String mode) async {
+    final next = {...siteThemes, site: mode};
+    await _put(_keySiteThemes, jsonEncode(next));
+    siteThemesChanged.value = Object.hashAll(next.entries.map((e) => '${e.key}=${e.value}'));
+  }
+
+  /// Bumped when [siteThemes] changes, so the browser can rebuild its view.
+  late final siteThemesChanged = ValueNotifier<int>(0);
 }
