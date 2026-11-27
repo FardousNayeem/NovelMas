@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../data/db/app_database.dart';
 import '../controllers/library_controller.dart';
 import '../common/empty_state.dart';
 import '../theme/tokens.dart';
+import 'library_query.dart';
 import 'novel_detail_page.dart';
 
 class LibraryPage extends StatelessWidget {
@@ -18,6 +20,22 @@ class LibraryPage extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Library'),
         actions: [
+          Obx(
+            () => PopupMenuButton<LibrarySort>(
+              icon: const Icon(Icons.sort),
+              tooltip: 'Sort: ${controller.sort.value.label}',
+              initialValue: controller.sort.value,
+              onSelected: (value) => controller.sort.value = value,
+              itemBuilder: (_) => [
+                for (final sort in LibrarySort.values)
+                  CheckedPopupMenuItem(
+                    value: sort,
+                    checked: sort == controller.sort.value,
+                    child: Text(sort.label),
+                  ),
+              ],
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.add_link),
             tooltip: 'Add by URL',
@@ -29,18 +47,41 @@ class LibraryPage extends StatelessWidget {
         if (controller.novels.isEmpty) {
           return _Empty(onAdd: () => _showAddDialog(context, controller));
         }
-        return ListView.separated(
-          // Bottom room so the last card clears the Add novel button.
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, 96),
-          itemCount: controller.novels.length,
-          separatorBuilder: (_, _) => const SizedBox(height: Gap.sm),
-          itemBuilder: (context, i) {
-            final novel = controller.novels[i];
-            return NovelTile(
-              novel: novel,
-              downloaded: controller.downloadedFor(novel),
-            );
-          },
+        final visible = controller.visibleNovels;
+        return Column(
+          children: [
+            _SearchField(controller: controller),
+            Expanded(
+              child: visible.isEmpty
+                  ? EmptyState(
+                      icon: Icons.search_off,
+                      title: 'No matches',
+                      message:
+                          'Nothing in the library matches '
+                          '"${controller.query.value.trim()}".',
+                    )
+                  : ListView.separated(
+                      // Bottom room so the last card clears the Add novel
+                      // button.
+                      padding: const EdgeInsets.fromLTRB(
+                        Gap.lg,
+                        Gap.sm,
+                        Gap.lg,
+                        96,
+                      ),
+                      itemCount: visible.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: Gap.sm),
+                      itemBuilder: (context, i) {
+                        final novel = visible[i];
+                        return NovelTile(
+                          novel: novel,
+                          downloaded: controller.downloadedFor(novel),
+                        );
+                      },
+                    ),
+            ),
+          ],
         );
       }),
       floatingActionButton: FloatingActionButton.extended(
@@ -219,6 +260,61 @@ class NovelCover extends StatelessWidget {
                     : Container(color: theme.colorScheme.surfaceContainer),
                 errorBuilder: (_, _, _) => fallback(),
               ),
+      ),
+    );
+  }
+}
+
+/// Filters the library as you type. Esc clears it.
+class _SearchField extends StatefulWidget {
+  const _SearchField({required this.controller});
+
+  final LibraryController controller;
+
+  @override
+  State<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<_SearchField> {
+  late final _text = TextEditingController(text: widget.controller.query.value);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _clear() {
+    _text.clear();
+    widget.controller.query.value = '';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.xs, Gap.lg, Gap.xs),
+      child: CallbackShortcuts(
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): _clear},
+        child: TextField(
+          controller: _text,
+          onChanged: (value) => widget.controller.query.value = value,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: 'Search title, author or site',
+            prefixIcon: const Icon(Icons.search, size: 20),
+            suffixIcon: ValueListenableBuilder(
+              valueListenable: _text,
+              builder: (context, value, _) => value.text.isEmpty
+                  ? const SizedBox.shrink()
+                  : IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      tooltip: 'Clear search (Esc)',
+                      onPressed: _clear,
+                    ),
+            ),
+          ),
+        ),
       ),
     );
   }

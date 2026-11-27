@@ -6,6 +6,7 @@ import '../../core/failures.dart';
 import '../../core/log.dart';
 import '../../data/db/app_database.dart';
 import '../../sources/novel_source.dart';
+import '../library/library_query.dart';
 
 class LibraryController extends GetxController {
   final _services = AppServices.instance;
@@ -26,6 +27,18 @@ class LibraryController extends GetxController {
   }
 
   int downloadedFor(NovelRow novel) => downloaded[novel.id] ?? 0;
+
+  /// What the search field holds and how the list is ordered.
+  final query = ''.obs;
+  final sort = LibrarySort.recent.obs;
+
+  /// The novels the list shows after search and sort.
+  List<NovelRow> get visibleNovels => queryLibrary(
+    novels,
+    query: query.value,
+    sort: sort.value,
+    downloaded: downloadedFor,
+  );
 
   /// Resolves a pasted URL, fetches the novel's metadata and its full chapter
   /// listing, and saves both. Returns the local novel id.
